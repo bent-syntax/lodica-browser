@@ -86,7 +86,7 @@ object Helper {
                 .put("lite", JSONArray(Prefs.lite.toList()))
                 .put("page", JSONObject().put("cookies", Prefs.cookieReject).put("msLogin", Prefs.smartschoolMs).put("dark", Prefs.forceDark || Prefs.darkPages).put("darkPages", Prefs.darkPages)
                     .put("spell", JSONObject().put("on", Prefs.spell).put("auto", Prefs.spellAuto).put("langs", JSONArray(Prefs.spellLangs.toList()))).put("speed", Prefs.speed.toDouble())
-                    .put("quality", Prefs.quality).put("qualities", JSONObject(Prefs.qualities as Map<*, *>)).put("theme", themeJson()).put("googleTheme", Prefs.googleTheme))
+                    .put("quality", Prefs.quality).put("qualities", JSONObject(Prefs.qualities as Map<*, *>)).put("theme", themeJson()).put("googleTheme", Prefs.googleTheme).put("mobileFit", Prefs.mobileFit))
                 .put("api", if (Relay.available) Relay.apiToken else "")
                 .put("domain", Relay.DOMAIN)
                 .put("legacy", Relay.legacyPorts).put("mode", Prefs.mode.name)

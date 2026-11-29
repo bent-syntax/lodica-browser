@@ -282,6 +282,7 @@ fun SettingsScreen() {
                     Section("Page colours")
             SwitchRow("Dark mode", "Sites that have a dark mode switch to it", Prefs.darkPages) { Prefs.updateDarkPages(it) }
             SwitchRow("Force dark", "Make every page dark, even sites with no dark mode", Prefs.forceDark) { Prefs.updateForceDark(it) }
+            SwitchRow("Fit desktop sites to the phone", "Reflow pages built for desktop so they fit the screen and work like a mobile site. Use Desktop site in the tab menu to see the original", Prefs.mobileFit) { Prefs.updateMobileFit(it) }
             SwitchRow("Match Google to the theme", "Colour Google Search with the Lodica theme", Prefs.googleTheme) { Prefs.updateGoogleTheme(it) }
                 }
                 4 -> {
