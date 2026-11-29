@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const path = require("path");
 
 const handlers = {};
-require.cache[require.resolve("electron")] = { id: "electron", filename: "electron", loaded: true, exports: { ipcMain: { on: (n, f) => { handlers[n] = f; } } } };
+require.cache[require.resolve("electron")] = { id: "electron", filename: "electron", loaded: true, exports: { ipcMain: { on: (n, f) => { handlers[n] = f; }, handle: (n, f) => { handlers[n] = f; } } } };
 const saved = {};
 const storePath = path.join(__dirname, "../main/store.js");
 require.cache[storePath] = { id: storePath, filename: storePath, loaded: true, exports: { load: () => saved, save: () => {} } };
@@ -18,6 +18,8 @@ test("drawings save and load per page, skip private tabs, clear when empty", () 
   run("drawSave", false, "https://a.test/x", d);
   assert.deepStrictEqual(run("drawLoad", false, "https://a.test/x"), d);
   assert.deepStrictEqual(run("drawLoad", false, "https://a.test/y"), { strokes: [], moves: [], texts: [] });
+  assert.deepStrictEqual(handlers.drawGet({ sender: {} }, "https://a.test/x"), d, "the async load answers the same data");
+  assert.strictEqual(handlers.drawGet({ sender: {} }, "https://a.test/none"), null);
   run("drawSave", false, "https://a.test/x", { strokes: [], moves: [] });
   assert.strictEqual(saved["https://a.test/x"], undefined);
   priv = true;
