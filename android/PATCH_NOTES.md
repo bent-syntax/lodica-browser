@@ -1,3 +1,8 @@
+## 1.22.2
+
+- Desktop pages fit the phone: wide images, tables and boxes are clamped to the screen, columns stack, buttons get finger-sized targets.
+- Settings: Fit desktop sites to the phone (on by default).
+
 ## 1.22.1
 
 - Settings: Match Google to the theme, off by default.

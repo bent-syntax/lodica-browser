@@ -2,6 +2,10 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.2 (versionCode 302)
+
+- Android: pages built for desktop now fit the phone. Wide images, tables and fixed-width boxes are clamped to the screen, big columns stack, and buttons and menu links get finger-sized targets. Settings has Fit desktop sites to the phone (on by default) to switch it off, and Desktop site in the tab menu still shows the original.
+
 ## 1.22.1 (versionCode 301)
 
 - Settings has Match Google to the theme (desktop and Android), off by default. Google Search only takes the Lodica colours when it is on.

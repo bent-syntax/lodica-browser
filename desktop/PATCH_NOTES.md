@@ -1,3 +1,7 @@
+## 1.22.2
+
+- Maintenance release; the Android app has the changes.
+
 ## 1.22.1
 
 - Settings: Match Google to the theme, off by default.
