@@ -2,6 +2,14 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.1 (versionCode 301)
+
+- Settings has Match Google to the theme (desktop and Android), off by default. Google Search only takes the Lodica colours when it is on.
+- A locked password vault asks for the PIN when you focus a sign-in field, and asks which login to use when several are saved. Cancel closes the prompt and it stays away for ten minutes.
+- The Verify on your phone popup has a Cancel button, so you can close it without entering the PIN.
+- Pages start faster: saved drawings load in the background instead of freezing the page, the ad blocker can no longer leave a request hanging, and filter-list scripts only run on the Strict level.
+- Android: the cookie banner hider leaves headers and menus alone, and the mobile page width fix no longer shrinks icons.
+
 ## 1.22.0 (versionCode 300)
 
 - A .docx opens with its own page layout, and every typed paragraph can be edited. Saving writes the changes into the original file. Paragraphs cannot be split, added or removed, and headers and footers are read only.

@@ -1,3 +1,8 @@
+## 1.22.1
+
+- Settings: Match Google to the theme, off by default.
+- The cookie banner hider leaves headers and menus alone; the mobile page width fix keeps icons their size.
+
 ## 1.22.0
 
 - The server keeps its chat user list across a restart or update.

@@ -1,3 +1,10 @@
+## 1.22.1
+
+- Settings: Match Google to the theme, off by default.
+- A locked vault asks for the PIN at a sign-in field; Cancel works and stays closed.
+- The phone-unlock popup has a Cancel button.
+- Faster page starts; the ad blocker can no longer hang a page.
+
 ## 1.22.0
 
 - A .docx keeps its own layout and every paragraph can be edited; saving updates the original file.
