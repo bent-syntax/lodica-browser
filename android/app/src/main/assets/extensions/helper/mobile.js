@@ -15,7 +15,7 @@
     m.content = "width=device-width, initial-scale=1";
     head.appendChild(m);
     const s = document.createElement("style");
-    s.textContent = "img,video,canvas,svg{max-width:100%;height:auto}pre{white-space:pre-wrap;overflow-x:auto}";
+    s.textContent = "img,video{max-width:100%;height:auto}pre{white-space:pre-wrap;overflow-x:auto}";
     head.appendChild(s);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply, { once: true });

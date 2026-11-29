@@ -724,6 +724,8 @@
       if (!visible(el)) continue;
       const pos = getComputedStyle(el).position;
       if (pos !== "fixed" && pos !== "sticky") continue;
+      // A sticky header or menu that merely mentions privacy is not a consent dialog: hiding it would take the page's own buttons away.
+      if (el.closest("header,nav") || el.querySelectorAll("a").length > 8) continue;
       const text = el.textContent;
       if (text.length > 4000 || !CONSENT_TEXT.test(text) || !el.querySelector("button, a, input")) continue;
       el.dataset.lodicaHidden = "1";
