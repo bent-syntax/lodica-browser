@@ -1784,7 +1784,7 @@ const lodicaMain = () => {
   function googleTheme() {
     const G = /(^|\.)google\.[a-z.]+$/.test(location.hostname) && /^\/(search|\?|$)/.test(location.pathname) && TOP;
     let st = document.getElementById("lodica-gtheme");
-    const t = page.theme;
+    const t = page.googleTheme ? page.theme : null; // off unless Settings > Match Google to the theme is on
     if (!G || !t) { if (st) st.remove(); return; }
     if (!st) { st = document.createElement("style"); st.id = "lodica-gtheme"; (document.head || document.documentElement).appendChild(st); }
     st.textContent = `html,body,#main,#cnt,#rcnt,#center_col,#search,#appbar,#hdtb,#hdtb-msb,#top_nav,.main,header,#searchform,form{background:${t.bg}!important;color:${t.text}!important}
@@ -1829,7 +1829,7 @@ a[href*="accounts.google.com"][href*="ServiceLogin"] *,a.gb_Ka *,a.gb_Ea *{color
       if (imgTab) { a.className = imgTab.className; imgTab.insertAdjacentElement("afterend", a); } else bar.appendChild(a);
     }
   }
-  if (TOP && /(^|\.)google\.[a-z.]+$/.test(location.hostname)) new MutationObserver(() => { if (page.theme && (!document.getElementById("lodica-gtheme") || !document.getElementById("lodica-shop"))) googleTheme(); }).observe(document, { childList: true, subtree: true });
+  if (TOP && /(^|\.)google\.[a-z.]+$/.test(location.hostname)) new MutationObserver(() => { if (page.googleTheme && page.theme && (!document.getElementById("lodica-gtheme") || !document.getElementById("lodica-shop"))) googleTheme(); }).observe(document, { childList: true, subtree: true });
 
   function usePage(p) {
     const prev = page;
@@ -2137,13 +2137,21 @@ if (window === window.top && /^https?:$/.test(location.protocol) && !/^gemini\.g
     // Pages that build their content late: keep looking for a few seconds.
     if (missing && tries < 20) applyTimer = setTimeout(() => applyMoves(tries + 1), 500);
   }
+  let loadSeq = 0;
   function load() {
     // The preload can run before the page has a root element; the interval and DOMContentLoaded retry.
     if (!document.documentElement) return;
-    key = pageKey();
-    data = ipcRenderer.sendSync("drawLoad", key) || { strokes: [], moves: [], texts: [] };
-    if (!data.texts) data.texts = [];
-    render(); applyMoves();
+    const k = pageKey();
+    if (k === key) return; // this address is loaded or loading
+    key = k;
+    const seq = ++loadSeq;
+    // Async: a sync IPC here froze the page's renderer until the main process answered, on every page start and address change.
+    ipcRenderer.invoke("drawGet", k).then((d) => {
+      if (seq !== loadSeq) return;
+      data = d || { strokes: [], moves: [], texts: [] };
+      if (!data.texts) data.texts = [];
+      render(); applyMoves();
+    }).catch(() => { if (seq === loadSeq) key = ""; });
   }
 
   function eraseAll() {
@@ -2307,7 +2315,7 @@ if (window === window.top && /^https?:$/.test(location.protocol) && !/^gemini\.g
   }, true);
 
   addEventListener("resize", fit);
-  addEventListener("DOMContentLoaded", () => { if (pageKey() !== key || !svg || !svg.isConnected) load(); });
+  addEventListener("DOMContentLoaded", () => { load(); if (data.strokes.length && (!svg || !svg.isConnected)) render(); });
   addEventListener("load", () => { fit(); applyMoves(); });
   // Single-page sites change the address without a reload: switch to that address's drawings.
   setInterval(() => { if (pageKey() !== key) load(); else if (svg) fit(); }, 1000);

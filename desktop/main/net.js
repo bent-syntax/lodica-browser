@@ -110,6 +110,13 @@ function ownDns(url) {
 
 function tabOf(details) { try { return deps.tabs.byContents(details.webContents); } catch { return null; } }
 
+/** The blocker must always answer: a request whose callback never fires (or throws) would leave the page loading forever. */
+function answered(cb) {
+  let done = false;
+  const t = setTimeout(() => { if (!done) { done = true; cb({}); } }, 4000);
+  return (r) => { if (done) return; done = true; clearTimeout(t); cb(r || {}); };
+}
+
 function onBeforeRequest(details, cb) {
   const tab = tabOf(details);
   const host = hostOf(details.url);
@@ -138,13 +145,16 @@ function onBeforeRequest(details, cb) {
   }
   if (!blocker || fast() || serverAds()) return cb({});
   if (prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
-  blocker.onBeforeRequest(details, r => {
-    if (r && (r.cancel || r.redirectURL)) {
-      if (tab) { tab.blocked++; deps.tabs.pushTab(tab); }
-      if (!tab?.private) deps.meter.blocked(host);
-    }
-    cb(r || {});
-  });
+  const reply = answered(cb);
+  try {
+    blocker.onBeforeRequest(details, r => {
+      if (r && (r.cancel || r.redirectURL)) {
+        if (tab) { tab.blocked++; deps.tabs.pushTab(tab); }
+        if (!tab?.private) deps.meter.blocked(host);
+      }
+      reply(r);
+    });
+  } catch { reply({}); }
 }
 
 function onHeadersReceived(details, cb) {
@@ -152,7 +162,8 @@ function onHeadersReceived(details, cb) {
   const tab = tabOf(details);
   const page = tab?.host || hostOf(details.url);
   if (prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
-  blocker.onHeadersReceived(details, cb);
+  const reply = answered(cb);
+  try { blocker.onHeadersReceived(details, reply); } catch { reply({}); }
 }
 
 function onBeforeSendHeaders(details, cb) {
@@ -201,7 +212,9 @@ function init(d) {
     if (fast()) return undefined;
     const host = hostOf(url);
     if (host && (prefs.isTrusted(host) || prefs.isCompat(host))) return undefined;
-    return blocker?.onInjectCosmeticFilters(e, url, ...a);
+    // Scriptlets (page JavaScript that filter lists inject) are what breaks sites, so only Strict runs them; the hiding CSS always applies.
+    const ev = level() === "strict" ? e : { frameId: e.frameId, processId: e.processId, sender: { insertCSS: (...x) => e.sender.insertCSS(...x), executeJavaScript: () => Promise.resolve() } };
+    return blocker?.onInjectCosmeticFilters(ev, url, ...a);
   });
   // Cosmetic filters keep watching the DOM only in the top frame. In embedded frames a DOM observer slowed every page script
   // (Speedometer runs each test in an iframe); their ads are mostly stopped by the network filters anyway.

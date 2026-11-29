@@ -13,6 +13,8 @@ function init({ tabs }) {
     const d = typeof key === "string" && normal(e) ? all()[key] : null;
     e.returnValue = d || { strokes: [], moves: [], texts: [] };
   });
+  // Async twin of drawLoad: the page preload used to block its whole renderer on the sync call at every page start.
+  ipcMain.handle("drawGet", (e, key) => (typeof key === "string" && normal(e) ? all()[key] || null : null));
   ipcMain.on("drawSave", (e, key, d) => {
     if (typeof key !== "string" || key.length > 2000 || !d || !normal(e)) return;
     const a = all();

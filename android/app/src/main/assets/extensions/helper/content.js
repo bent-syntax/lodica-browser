@@ -1738,7 +1738,7 @@
   function googleTheme() {
     const G = /(^|\.)google\.[a-z.]+$/.test(location.hostname) && /^\/(search|\?|$)/.test(location.pathname) && TOP;
     let st = document.getElementById("lodica-gtheme");
-    const t = page.theme;
+    const t = page.googleTheme ? page.theme : null; // off unless Settings > Match Google to the theme is on
     if (!G || !t) { if (st) st.remove(); return; }
     if (!st) { st = document.createElement("style"); st.id = "lodica-gtheme"; (document.head || document.documentElement).appendChild(st); }
     st.textContent = `html,body,#main,#cnt,#rcnt,#center_col,#search,#appbar,#hdtb,#hdtb-msb,#top_nav,.main,header,#searchform,form{background:${t.bg}!important;color:${t.text}!important}
@@ -1783,7 +1783,7 @@ a[href*="accounts.google.com"][href*="ServiceLogin"] *,a.gb_Ka *,a.gb_Ea *{color
       if (imgTab) { a.className = imgTab.className; imgTab.insertAdjacentElement("afterend", a); } else bar.appendChild(a);
     }
   }
-  new MutationObserver(() => { if (page.theme && (!document.getElementById("lodica-gtheme") || !document.getElementById("lodica-shop"))) googleTheme(); }).observe(document, { childList: true, subtree: true });
+  new MutationObserver(() => { if (page.googleTheme && page.theme && (!document.getElementById("lodica-gtheme") || !document.getElementById("lodica-shop"))) googleTheme(); }).observe(document, { childList: true, subtree: true });
 
   function usePage(p) {
     const prev = page;

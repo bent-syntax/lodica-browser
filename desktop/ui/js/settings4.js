@@ -12,6 +12,7 @@ async function authUnlock() {
   let st = (await inv("vault.state")) || {};
   if (st.pinSet && !st.unlocked && ((S.prefs && S.prefs.pcUnlock) || "pin") !== "pin") {
     const r = await phoneUnlock();
+    if (r === "cancel") return false;
     if (r && r.ok) st = (await inv("vault.state")) || {}; else if (r && r.error) toast(r.error);
   }
   if (!st.pinSet) {

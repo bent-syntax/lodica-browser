@@ -121,7 +121,8 @@ function secBrowsing() {
 }
 function secDarkPages() {
   return [secHead("Page colours", "pages"), setToggle("darkPages", "Dark mode", "Sites that have a dark mode switch to it"),
-    setToggle("forceDark", "Force dark", "Make every page dark, even sites with no dark mode")];
+    setToggle("forceDark", "Force dark", "Make every page dark, even sites with no dark mode"),
+    setToggle("googleTheme", "Match Google to the theme", "Colour Google Search with the Lodica theme")];
 }
 function secHttps() { return [secHead("Connections", "connections"), setToggle("httpsOnly", "HTTPS-only", "Upgrade every connection, warn on plain HTTP"), S.relayAvail ? setToggle("routeVps", "Route through VPS", "Send browsing through your server's tunnel. Logins and payments stay direct") : null]; }
 // 3. VPS

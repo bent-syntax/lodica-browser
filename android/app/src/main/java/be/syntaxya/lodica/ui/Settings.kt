@@ -282,6 +282,7 @@ fun SettingsScreen() {
                     Section("Page colours")
             SwitchRow("Dark mode", "Sites that have a dark mode switch to it", Prefs.darkPages) { Prefs.updateDarkPages(it) }
             SwitchRow("Force dark", "Make every page dark, even sites with no dark mode", Prefs.forceDark) { Prefs.updateForceDark(it) }
+            SwitchRow("Match Google to the theme", "Colour Google Search with the Lodica theme", Prefs.googleTheme) { Prefs.updateGoogleTheme(it) }
                 }
                 4 -> {
                     Section("Search widget")

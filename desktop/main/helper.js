@@ -154,6 +154,7 @@ function pageState(tab) {
     qualities: p.qualities,
     siteOverrides: p.siteOverrides || {},
     theme: global.lodicaTheme || null,
+    googleTheme: !!p.googleTheme,
   };
 }
 
@@ -186,18 +187,40 @@ function forgetTab(tab) {
 // Sites that sign in by themselves with the saved login (vault must be unlocked or have no PIN).
 const AUTOLOGIN = /(^|\.)pelckmansportaal\.be$/i;
 const tried = new WeakMap();
-function autoLogin(tab, host) {
-  const { vault } = deps;
+const declined = new Map(); // host -> time until which a cancelled unlock prompt is not shown again (focusing the field again must not bring it straight back)
+
+/** True when the vault is open. A locked vault asks for the PIN right here; Cancel closes the prompt and it stays away for ten minutes. */
+async function unlockHere(host, message) {
+  const { ui, vault } = deps;
+  if (!vault.pinSet() || vault.state().unlocked) return true;
+  if ((declined.get(host) || 0) > Date.now()) return false;
+  for (let i = 0; i < 3 && !vault.state().unlocked; i++) {
+    const pin = await ui.prompt({ kind: "pin", title: "Unlock passwords", message: i ? "Wrong PIN, try again" : message, ok: "Unlock" });
+    if (pin == null) { declined.set(host, Date.now() + 10 * 60e3); return false; }
+    vault.unlock(String(pin));
+  }
+  return !!vault.state().unlocked;
+}
+
+/** A sign-in field got focus: fill the saved login for this site. Asks for the PIN when the vault is locked, and which account when several are saved. */
+async function autoLogin(tab, host) {
+  const { vault, ui } = deps;
   if (!host || tab.private) return;
   if (tried.get(tab) === host) return;
-  if (vault.pinSet() && !vault.state().unlocked) return;
   const auto = AUTOLOGIN.test(String(host));
-  // Other sites: fill only, and only when exactly one login is saved for the site.
   const found = vault.find("https://" + host);
-  const e = auto ? found[0] || vault.exportAll().find(x => AUTOLOGIN.test(x.origin.replace(/^https?:\/\//, ""))) : found.length === 1 ? found[0] : null;
-  if (!e) return;
-  tried.set(tab, host);
-  for (const f of live(tab)) send(f, { type: "autologin", value: e.user, pass: e.pass, submit: auto });
+  const list = auto ? (found.length ? found : vault.exportAll().filter(x => AUTOLOGIN.test(x.origin.replace(/^https?:\/\//, ""))).slice(0, 1)) : found;
+  if (!list.length) return;
+  tried.set(tab, host); // asked once per tab and site
+  if (!(await unlockHere(host, "Enter your PIN to fill your password for " + host))) return;
+  let e = list[0];
+  if (list.length > 1) {
+    const pick = await ui.prompt({ kind: "select", title: "Sign in to " + host, message: "Pick the login to fill.", options: list.map((x, i) => ({ label: x.user || "(no name)", value: i })), cancel: "Cancel" });
+    if (pick == null || !list[Number(pick)]) return;
+    e = list[Number(pick)];
+  }
+  const full = vault.find("https://" + host).find(x => x.user === e.user) || e; // the entry with its password, read after the unlock
+  for (const f of live(tab)) send(f, { type: "autologin", value: full.user, pass: full.pass, submit: auto });
 }
 
 let totpAsking = false;
@@ -218,16 +241,11 @@ async function totpFill(tab, host) {
     } finally { totpAsking = false; }
   }
   if (vault.pinSet() && !vault.state().unlocked) {
-    // Ask for the PIN right here instead of sending the user to Settings.
+    // Ask for the PIN right here instead of sending the user to Settings. Cancel closes it for good (until the cooldown ends).
     totpAsking = true;
-    try {
-      for (let i = 0; i < 3 && !vault.state().unlocked; i++) {
-        const pin = await ui.prompt({ kind: "pin", title: "Unlock authenticator", message: i ? "Wrong PIN, try again" : "Enter your PIN to fill the code for " + host, ok: "Unlock" });
-        if (pin == null) return;
-        vault.unlock(String(pin));
-      }
-    } finally { totpAsking = false; }
-    if (!vault.state().unlocked) return;
+    let ok = false;
+    try { ok = await unlockHere(host, "Enter your PIN to fill the code for " + host); } finally { totpAsking = false; }
+    if (!ok) return;
   }
   const send2 = a => { const v = totp.copy(a.id); if (v) for (const f of live(tab)) send(f, { type: "code", value: v }); };
   const hit = totp.forHost(host);

@@ -164,6 +164,7 @@ object Prefs {
     var smartschoolMs by mutableStateOf(false); private set
     var spell by mutableStateOf(true); private set
     var spellAuto by mutableStateOf(false); private set
+    var googleTheme by mutableStateOf(false); private set
     var spellLangs by mutableStateOf(setOf("en")); private set
     /** Sites where the "use dummy mail" chip is hidden. */
     /** The user-made theme, or null until one is saved. Used when [theme] is "custom". */
@@ -280,6 +281,7 @@ object Prefs {
         smartschoolMs = sp.getBoolean("smartschoolMs", false)
         spell = sp.getBoolean("spell", true)
         spellAuto = sp.getBoolean("spellAuto", false)
+        googleTheme = sp.getBoolean("googleTheme", false)
         spellLangs = sp.getStringSet("spellLangs", null) ?: setOf("en")
         savedThemes = sp.getString("savedThemes", null).orEmpty().lines().mapNotNull { l ->
             l.split('|').takeIf { (it.size == 5 || it.size >= 10) && it[0].isNotBlank() && CustomTheme.valid(it[1], it[2], it[3], it[4]) }
@@ -557,6 +559,7 @@ object Prefs {
     fun updateDesktopDefault(v: Boolean) { desktopDefault = v; sp.edit().putBoolean("desktopDefault", v).apply() }
     fun updateRouteVps(v: Boolean) { routeVps = v; sp.edit().putBoolean("routeVps", v).apply(); Helper.push() }
     fun updateSpell(v: Boolean) { spell = v; sp.edit().putBoolean("spell", v).apply(); Helper.push() }
+    fun updateGoogleTheme(v: Boolean) { googleTheme = v; sp.edit().putBoolean("googleTheme", v).apply(); Helper.push() }
     fun updateSpellAuto(v: Boolean) { spellAuto = v; sp.edit().putBoolean("spellAuto", v).apply(); Helper.push() }
     fun toggleSpellLang(l: String) {
         val n = if (l in spellLangs) spellLangs - l else spellLangs + l
