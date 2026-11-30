@@ -561,7 +561,8 @@ object TabManager {
             tab.progress = 100
             // A desktop layout can open scrolled off to the right: bring the left edge back into view.
             if (tab.desktop) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                if (current === tab) be.syntaxya.lodica.ui.Ui.gecko?.panZoomController?.scrollTo(
+                val g = be.syntaxya.lodica.ui.Ui.gecko
+                if (current === tab && g?.session != null) g.panZoomController.scrollTo( // panZoomController throws while the view has no session
                     org.mozilla.geckoview.ScreenLength.zero(), org.mozilla.geckoview.ScreenLength.zero(),
                     org.mozilla.geckoview.PanZoomController.SCROLL_BEHAVIOR_AUTO)
             }, 400)

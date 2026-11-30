@@ -232,7 +232,8 @@ private fun BrowserScreen() {
             val g = Ui.gecko ?: return@LaunchedEffect
             g.requestLayout()
             g.setDynamicToolbarMaxHeight(if (TabManager.fullscreen) 0 else Ui.barHeight.toInt())
-            g.panZoomController.scrollBy(
+            // GeckoView throws a NullPointerException from panZoomController while it has no session (at launch, or between tabs).
+            if (g.session != null) g.panZoomController.scrollBy(
                 org.mozilla.geckoview.ScreenLength.zero(), org.mozilla.geckoview.ScreenLength.zero(),
                 org.mozilla.geckoview.PanZoomController.SCROLL_BEHAVIOR_AUTO,
             )
