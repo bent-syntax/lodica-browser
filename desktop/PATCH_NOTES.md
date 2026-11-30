@@ -1,3 +1,7 @@
+## 1.22.3
+
+- Maintenance release; the Android app has the fix.
+
 ## 1.22.2
 
 - Maintenance release; the Android app has the changes.

@@ -1,3 +1,7 @@
+## 1.22.3
+
+- Fixed a crash at launch on Android 17.
+
 ## 1.22.2
 
 - Desktop pages fit the phone: wide images, tables and boxes are clamped to the screen, columns stack, buttons get finger-sized targets.
