@@ -459,14 +459,13 @@ function createWindow() {
   });
   panelView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   panelView.webContents.on("will-navigate", e => e.preventDefault());
-  // Transparent page-area HUD for the current lyric line. It never takes clicks from the tab underneath.
+  // Lyric HUD: sized to just the lyric card (see ui.placeLyrics), so the rest of the page stays clickable.
   lyricsView = new WebContentsView({
     webPreferences: { preload: path.join(ROOT, "preload", "ui.js"), contextIsolation: true, sandbox: true },
   });
   lyricsView.setBackgroundColor("#00000000");
   lyricsView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   lyricsView.webContents.on("will-navigate", e => e.preventDefault());
-  lyricsView.webContents.setIgnoreMouseEvents(true, { forward: true });
   win.contentView.addChildView(topView);
   win.contentView.addChildView(panelView);
   win.contentView.addChildView(uiView);

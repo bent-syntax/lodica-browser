@@ -78,6 +78,7 @@ function push(event, data) {
   if (event === "prefs") lastPrefs = data;
   if (event === "music") lastMusic = data;
   if (event === "prefs" || event === "music") sendToLyrics(event, data);
+  if (event === "music") placeLyrics();
 }
 
 function size() {
@@ -148,7 +149,12 @@ function placePanel() {
 /** The lyric HUD lives over the page only during normal browsing, never over an overlay or fullscreen page. */
 function placeLyrics() {
   if (!lyrics || lyrics.webContents.isDestroyed()) return;
-  const r = !full && mode === "bar" ? pageBounds() : { x: 0, y: 0, width: 0, height: 0 };
+  const show = !full && mode === "bar" && lastMusic && lastMusic.on && lastMusic.playing && lastMusic.track;
+  let r = { x: 0, y: 0, width: 0, height: 0 };
+  if (show) {
+    const p = pageBounds(), w = Math.min(560, Math.max(0, p.width - 32));
+    r = { x: p.x + Math.round((p.width - w) / 2), y: p.y + 16, width: w, height: 84 };
+  }
   lyrics.setBounds(r);
 }
 
