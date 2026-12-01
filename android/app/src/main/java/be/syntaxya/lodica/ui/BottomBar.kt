@@ -13,7 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -407,16 +407,16 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                                 val edge = with(density) { 24.dp.toPx() }
                                 var startX = 0f
                                 var dragged = 0f
-                                detectHorizontalDragGesturesAfterLongPress(
+                                detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         startX = it.x; dragged = 0f
                                         edgeCursor = startX < edge || startX > fieldWidth - edge
                                         if (edgeCursor) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
-                                    onHorizontalDrag = { change, amount ->
+                                    onDrag = { change, amount ->
                                         if (edgeCursor) {
                                             change.consume()
-                                            dragged += amount
+                                            dragged += amount.x
                                             val q = currentQuery
                                             val caret = q.selection.start.coerceAtMost(q.selection.end)
                                             val next = edgeScrollOffset(q.text, caret, (startX + dragged).coerceIn(0f, fieldWidth), fieldWidth, edge)

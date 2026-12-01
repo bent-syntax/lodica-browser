@@ -9,7 +9,8 @@ const INSET = 0; // pages fill the whole page area
 const RADIUS = 0; // no card corners
 const handlers = new Map();
 const waits = new Map(); // id -> resolve
-let win = null, view = null, top = null, divider = null, panel = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false;
+let win = null, view = null, top = null, divider = null, panel = null, lyrics = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false, lyricsReady = false;
+let lastMusic = null, lastPrefs = null;
 let refocus = () => {};
 let full = false; // page (e.g. a video) is fullscreen: hide the tab strip and bar
 const queue = [];
@@ -44,6 +45,20 @@ function initDivider(v) { divider = v; }
 
 /** Register the AI side panel view (same bridge, receives every event). */
 function initPanel(v) { panel = v; }
+/** Register the click-through lyric HUD; it only needs the music and prefs streams. */
+function initLyrics(v) {
+  lyrics = v;
+  v.webContents.on("did-start-loading", () => { lyricsReady = false; });
+  v.webContents.on("did-finish-load", () => {
+    lyricsReady = true;
+    if (lastPrefs) sendToLyrics("prefs", lastPrefs);
+    if (lastMusic) sendToLyrics("music", lastMusic);
+  });
+}
+function sendToLyrics(event, data) {
+  if (!lyrics || !lyricsReady || lyrics.webContents.isDestroyed() || lyrics.webContents.isLoading()) return;
+  lyrics.webContents.send("ui-event", event, data);
+}
 /** Width reserved on the right of the page for the AI panel; 0 = hidden. */
 function setPanelWidth(w) { panelW = Math.max(0, Math.round(w) || 0); fit(); }
 const panelWidth = () => panelW;
@@ -60,6 +75,9 @@ function push(event, data) {
   if (top && topReady && !top.webContents.isDestroyed()) top.webContents.send("ui-event", event, data);
   if (divider && !divider.webContents.isDestroyed() && !divider.webContents.isLoading()) divider.webContents.send("ui-event", event, data);
   if (panel && panelW && !panel.webContents.isDestroyed() && !panel.webContents.isLoading()) panel.webContents.send("ui-event", event, data);
+  if (event === "prefs") lastPrefs = data;
+  if (event === "music") lastMusic = data;
+  if (event === "prefs" || event === "music") sendToLyrics(event, data);
 }
 
 function size() {
@@ -104,6 +122,7 @@ function fit() {
   if (full && mode !== "overlay") {
     top?.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    placeLyrics();
     return;
   }
   const bt = barTop();
@@ -115,6 +134,7 @@ function fit() {
     : mode === "overlay" ? { x: 0, y: 0, width, height }
     : { x: left && bt ? left : 0, y: bt ? (left ? 0 : TOP) : Math.max(0, height - bar), width: Math.max(0, width - (bt ? left : 0)), height: bar });
   placePanel();
+  placeLyrics();
 }
 
 /** The AI panel sits on the right edge of the page area, as tall as the page. */
@@ -123,6 +143,13 @@ function placePanel() {
   const r = pageRect();
   panel.setBorderRadius(full ? 0 : RADIUS);
   panel.setBounds(panelW && !full ? { x: r.x + r.width - panelW, y: r.y, width: panelW, height: r.height } : { x: 0, y: 0, width: 0, height: 0 });
+}
+
+/** The lyric HUD lives over the page only during normal browsing, never over an overlay or fullscreen page. */
+function placeLyrics() {
+  if (!lyrics || lyrics.webContents.isDestroyed()) return;
+  const r = !full && mode === "bar" ? pageBounds() : { x: 0, y: 0, width: 0, height: 0 };
+  lyrics.setBounds(r);
 }
 
 /** Hide or restore the tab strip and bar while a page is fullscreen. */
@@ -176,4 +203,4 @@ function prompt(opts) {
   return wait(id);
 }
 
-module.exports = { chrome: () => view && !view.webContents.isDestroyed() ? view.webContents : null, setRefocus: fn => { refocus = fn; }, BAR, BAR_V, TOP, INSET, RADIUS, radius: () => full ? 0 : RADIUS, init, initTop, initDivider, initPanel, setPanelWidth, setDockWidth, panelWidth, handle, push, layout, fit, pageBounds, setFull, sideWidth, barTop, toast, prompt, answer, get mode() { return mode; } };
+module.exports = { chrome: () => view && !view.webContents.isDestroyed() ? view.webContents : null, setRefocus: fn => { refocus = fn; }, BAR, BAR_V, TOP, INSET, RADIUS, radius: () => full ? 0 : RADIUS, init, initTop, initDivider, initPanel, initLyrics, setPanelWidth, setDockWidth, panelWidth, handle, push, layout, fit, pageBounds, setFull, sideWidth, barTop, toast, prompt, answer, get mode() { return mode; } };

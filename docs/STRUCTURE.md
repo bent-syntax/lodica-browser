@@ -59,7 +59,7 @@ Tokens: `ui/theme/Theme.kt` holds the colour roles (`raised`, `accent`, `muted`,
 | `installer.nsh` | NSIS include (: removes older Lodica installs, adds the Start menu entry). |
 Hearth support in `main/ai.js` (desktop) and `engine/Ai.kt` (Android) is the same opt-in provider: the user supplies the address and key in Settings > Ask AI, stored only in secrets. No server address is bundled; `desktop/test/hearth.js` exercises setup and chat against a mock server.
 
-| `ui/` | Renderer UI: `index.html`, `top.html`, `ui.css`, `themes.css`, `polish.css`, `aipanel.html` + `js/aipanel.js` (right-side AI panel), `js/music.js` (Spotify sheet and all-tab lyrics panel), `js/qr.js` (QR tooltip), `js/`. |
+| `ui/` | Renderer UI: `index.html`, `top.html`, `ui.css`, `themes.css`, `polish.css`, `aipanel.html` + `js/aipanel.js` (right-side AI panel), `lyrics.html` + `lyrics.css` + `js/lyrics.js` (click-through one-line lyric HUD over the page), `js/music.js` (Spotify sheet and state), `js/qr.js` (QR tooltip), `js/`. |
 | `pdf/` | Built-in PDF viewer (pdf.js). `web/lodica-edit.js` adds "Edit text" (covers the old words and writes new ones with pdf-lib). `web/docxedit.*` opens a .docx with docx-preview and writes edited paragraphs back into the original file. `web/revsearch.*` posts an image to Google or Bing. `web/vendor/` holds docx-preview, jszip and pdf-lib. |
 | `ocr/` | Tesseract language files (eng, nld, fra, deu) used by `main/ocr.js`. `main/circlesearch.js` (Ctrl+Alt+C overlay) and `main/reverseimage.js` use them. |
 | `search/` | Search support. `instant.js` builds the instant answer cards (speed test, date, countdowns, timers, converters, calculator). `customtheme.js` applies the custom theme. |

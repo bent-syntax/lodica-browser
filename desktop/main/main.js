@@ -31,7 +31,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "lodica", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-let win = null, uiView = null, topView = null, dividerView = null, panelView = null, lastClip = "";
+let win = null, uiView = null, topView = null, dividerView = null, panelView = null, lyricsView = null, lastClip = "";
 let M = null; // feature modules, loaded after ready (safeStorage)
 const pendingArgs = [];
 
@@ -459,9 +459,18 @@ function createWindow() {
   });
   panelView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   panelView.webContents.on("will-navigate", e => e.preventDefault());
+  // Transparent page-area HUD for the current lyric line. It never takes clicks from the tab underneath.
+  lyricsView = new WebContentsView({
+    webPreferences: { preload: path.join(ROOT, "preload", "ui.js"), contextIsolation: true, sandbox: true },
+  });
+  lyricsView.setBackgroundColor("#00000000");
+  lyricsView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  lyricsView.webContents.on("will-navigate", e => e.preventDefault());
+  lyricsView.webContents.setIgnoreMouseEvents(true, { forward: true });
   win.contentView.addChildView(topView);
   win.contentView.addChildView(panelView);
   win.contentView.addChildView(uiView);
+  win.contentView.addChildView(lyricsView);
 }
 
 function loadModules() {
@@ -531,7 +540,7 @@ function wire(m) {
   tabs.init({
     win, ui, helper: m.helper,
     divider: dividerView,
-    raise: () => { if (win && !win.isDestroyed()) win.contentView.addChildView(uiView); },
+    raise: () => { if (win && !win.isDestroyed()) { win.contentView.addChildView(uiView); win.contentView.addChildView(lyricsView); } },
     onView,
     onChange: () => m.pctabs.schedule(),
   });
@@ -562,6 +571,7 @@ app.whenReady().then(() => {
   m.ui.initTop(topView);
   m.ui.initDivider(dividerView);
   m.ui.initPanel(panelView);
+  m.ui.initLyrics(lyricsView);
   M = m;
   wire(m);
   applyOpacity();
@@ -572,6 +582,7 @@ app.whenReady().then(() => {
   Promise.resolve().then(() => clipboard.readText()).then((t) => { lastClip = String(t || "").trim(); }).catch(() => { /* no clipboard */ });
   uiView.webContents.loadFile(path.join(ROOT, "ui", "index.html")).catch(e => console.error("ui load", e.message));
   panelView.webContents.loadFile(path.join(ROOT, "ui", "aipanel.html")).catch(e => console.error("panel load", e.message));
+  lyricsView.webContents.loadFile(path.join(ROOT, "ui", "lyrics.html")).catch(e => console.error("lyrics load", e.message));
   dividerView.webContents.loadFile(path.join(ROOT, "ui", "divider.html")).catch(e => console.error("divider load", e.message));
   topView.webContents.loadFile(path.join(ROOT, "ui", "top.html")).catch(e => console.error("top load", e.message));
   // A dying UI renderer must not leave a dead window: log it and reload the view.

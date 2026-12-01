@@ -262,14 +262,18 @@ impl Prefs {
     /// `stored` is the JSON text of the saved file, or empty/invalid for a fresh install.
     pub fn load(stored: &str) -> Prefs {
         let mut map = defaults().as_object().cloned().unwrap_or_default();
+        // Only the saved object decides whether a legacy dark setting needs migrating; defaults always contain darkMode.
+        let mut legacy_dark_mode = None;
         if let Ok(serde_json::Value::Object(saved)) = serde_json::from_str(stored) {
+            if !saved.contains_key("darkMode") && (saved.contains_key("darkPages") || saved.contains_key("forceDark")) {
+                let forced = saved.get("forceDark").and_then(|v| v.as_bool()).unwrap_or(false);
+                let light = saved.get("darkPages").and_then(|v| v.as_bool()) == Some(false);
+                legacy_dark_mode = Some(if forced { "forced" } else if light { "light" } else { "system" });
+            }
             map.extend(saved);
         }
         map.remove("gatedHosts");
-        if !map.contains_key("darkMode") && (map.contains_key("darkPages") || map.contains_key("forceDark")) {
-            let forced = map.get("forceDark").and_then(|v| v.as_bool()).unwrap_or(false);
-            let light = map.get("darkPages").and_then(|v| v.as_bool()) == Some(false);
-            let mode = if forced { "forced" } else if light { "light" } else { "system" };
+        if let Some(mode) = legacy_dark_mode {
             map.insert("darkMode".into(), serde_json::Value::from(mode));
         }
         map.remove("darkPages");

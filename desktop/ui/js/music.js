@@ -1,58 +1,12 @@
 "use strict";
-// Spotify controls and an all-tab lyrics panel. The panel lives outside the layer stack so switching tabs never closes it.
-const MUSIC = { state: null, panel: null, head: null, title: null, error: null, lines: null, lastIndex: -1, lastTrack: "" };
-
-function musicPanel() {
-  if (!MUSIC.panel) {
-    MUSIC.panel = h("div", { class: "lyrics-panel" });
-    MUSIC.title = h("span", { class: "lyrics-title", text: "Spotify is not playing" });
-    MUSIC.error = h("div", { class: "lyrics-muted" });
-    MUSIC.lines = h("div", { class: "lyrics-lines" });
-    MUSIC.panel.append(h("div", { class: "lyrics-head" },
-      MUSIC.title,
-      h("button", { class: "ib", title: "Open Spotify", text: "♫", act: () => inv("music.play", "") }),
-      h("button", { class: "ib", title: "Hide lyrics", text: "✕", act: () => inv("music.toggle") })),
-      MUSIC.error, MUSIC.lines);
-    document.body.append(MUSIC.panel);
-  }
-  return MUSIC.panel;
-}
+// Spotify controls. Live lyrics render in the click-through lyrics view, so this sheet only owns the controls.
+const MUSIC = { state: null };
 
 function renderMusic(d) {
   const prev = MUSIC.state;
   MUSIC.state = d || null;
-  const on = !!(d && d.on);
-  if (!on) {
-    if (MUSIC.panel) { MUSIC.panel.remove(); MUSIC.panel = null; MUSIC.lastIndex = -1; MUSIC.lastTrack = ""; }
-    if (!prev || prev.on) refreshSettings();
-    return;
-  }
-  const p = musicPanel();
-  const t = d.track;
-  const track = t ? (t.title + "|" + (t.artist || "")) : "";
-  const changedTrack = track !== MUSIC.lastTrack;
-  MUSIC.lastTrack = track;
-  MUSIC.title.textContent = t ? (t.artist ? t.title + " — " + t.artist : t.title) : "Spotify is not playing";
-  MUSIC.error.textContent = d.error || "";
-  MUSIC.error.style.display = d.error ? "" : "none";
-
-  // Keep the scroll container itself: rebuilding it every four seconds used to reset the user's position.
-  const scroll = MUSIC.lines.scrollTop || 0;
-  clear(MUSIC.lines);
-  const idx = Math.max(-1, Number(d.index) || 0);
-  const start = Math.max(0, idx - 2);
-  for (let i = start; i < Math.min(d.lines ? d.lines.length : 0, start + 14); i++) {
-    const line = d.lines[i];
-    MUSIC.lines.append(h("div", { class: "lyrics-line" + (i === idx ? " cur" : "") + (i < idx ? " past" : ""), text: line.text }));
-  }
-  if (!d.lines || !d.lines.length) MUSIC.lines.append(h("div", { class: "lyrics-muted", text: t ? "No lyrics found for this song" : "Play a song in Spotify to see its lyrics here" }));
-  MUSIC.lines.scrollTop = changedTrack ? 0 : scroll;
-  if (idx !== MUSIC.lastIndex || changedTrack) {
-    const cur = MUSIC.lines.querySelector(".lyrics-line.cur");
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
-    MUSIC.lastIndex = idx;
-  }
-  if (!prev || !prev.on) refreshSettings();
+  const was = !!(prev && prev.on), on = !!(MUSIC.state && MUSIC.state.on);
+  if (was !== on && typeof refreshSettings === "function") refreshSettings();
 }
 
 function openMusic() {
@@ -75,7 +29,7 @@ function openMusic() {
     } },
       h("div", { class: "main" },
         h("div", { class: "t1", text: "Lyrics on every tab" }),
-        h("div", { class: "t2", text: "A small lyric panel follows the song playing in Spotify." })), sw);
+        h("div", { class: "t2", text: "One lyric line follows the song at the top of every tab." })), sw);
     const s = MUSIC.state && MUSIC.state.track;
     b.append(h("div", { class: "row" }, input, play), toggle,
       h("div", { class: "t2", text: s ? "Now playing: " + s.title + (s.artist ? " — " + s.artist : "") : "No Spotify tab playing yet" }),
