@@ -546,7 +546,10 @@ if (process.platform === "win32") app.commandLine.appendSwitch("enable-features"
 if (process.platform === "win32") { app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion"); app.commandLine.appendSwitch("disable-backgrounding-occluded-windows"); }
 
 app.whenReady().then(() => {
-  require("./systheme").follow(nativeTheme); // Linux: follow Hyprland/KDE/GNOME/GTK dark-light preference
+  // Dark mode set to "system": re-colour every open page when the desktop theme changes.
+  const onSchemeChange = () => { if (require("./prefs").p.darkMode === "system") require("./helper").pushPage(); };
+  require("./systheme").follow(nativeTheme, onSchemeChange); // Linux: follow Hyprland/KDE/GNOME/GTK dark-light preference
+  nativeTheme.on("updated", onSchemeChange); // Windows/macOS: Electron detects the OS theme itself
   for (const ses of sessions()) registerProtocol(ses);
   for (const ses of sessions()) {
     for (const name of ["swipe", "translate", "youtube", "coupons"]) {

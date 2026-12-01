@@ -35,7 +35,7 @@ object TestSession {
     private var expires = 0L
     private val main = Handler(Looper.getMainLooper())
 
-    private val BOOL = setOf("darkPages", "forceDark", "holidayFx", "autoCorrect", "historySuggest", "quickAuto", "desktopDefault", "fastRender4", "tiltRotate", "gestureSwipeTabs", "gestureBarHide")
+    private val BOOL = setOf("holidayFx", "autoCorrect", "historySuggest", "quickAuto", "desktopDefault", "fastRender4", "tiltRotate", "gestureSwipeTabs", "gestureBarHide", "lodicaKeyword")
     private val FLOAT = setOf("startDim", "startBlur", "tiltDeadZone", "tiltZoom")
     private val KEYS = mapOf("back" to KeyEvent.KEYCODE_BACK, "enter" to KeyEvent.KEYCODE_ENTER, "tab" to KeyEvent.KEYCODE_TAB, "up" to KeyEvent.KEYCODE_DPAD_UP,
         "down" to KeyEvent.KEYCODE_DPAD_DOWN, "left" to KeyEvent.KEYCODE_DPAD_LEFT, "right" to KeyEvent.KEYCODE_DPAD_RIGHT, "delete" to KeyEvent.KEYCODE_DEL)

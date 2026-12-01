@@ -30,6 +30,10 @@ enum class UserAgent(val label: String, val value: String?) {
     FIREFOX_DESKTOP("Firefox on Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0"),
 }
 
+/** Light always shows pages a light scheme. System follows the phone's own theme, and sites switch to their own dark mode when
+ * they have one. Forced always shows dark, and also recolours sites that have no dark mode of their own. */
+enum class DarkMode(val label: String) { LIGHT("Light"), SYSTEM("System default"), FORCED("Forced dark") }
+
 /** Language pages are asked for: sets Accept-Language and Google's hl parameter. */
 enum class Language(val label: String, val code: String, val accept: Array<String>) {
     EN("English", "en", arrayOf("en-US", "en")),
@@ -96,8 +100,7 @@ object Prefs {
     val searchPicked: SearchEngine? get() = searchChosen
     /** Used when Lodica Search is the engine but the server cannot be reached. */
     var searchFallback by mutableStateOf(SearchEngine.GOOGLE); private set
-    var darkPages by mutableStateOf(true); private set
-    var forceDark by mutableStateOf(false); private set
+    var darkMode by mutableStateOf(DarkMode.SYSTEM); private set
     var httpsOnly by mutableStateOf(true); private set
     var dummyLogin by mutableStateOf(true); private set
     var pinPhonePasswords by mutableStateOf(true); private set
@@ -106,6 +109,10 @@ object Prefs {
     var dnsRules by mutableStateOf(""); private set
     /** Typed words that open a site: one "word url" per line. */
     var searchWords by mutableStateOf(""); private set
+    /** Built-in shortcut: typing "lodica" opens the Lodica project page instead of searching. */
+    var lodicaKeyword by mutableStateOf(true); private set
+    /** The first-run tour is only for a brand-new profile; it can always be replayed from Settings. */
+    var tourDone by mutableStateOf(true); private set
     var showRedirectOrigin by mutableStateOf(false); private set
     var aiAlways by mutableStateOf(false); private set
     /** How much the AI may do on its own in the browser: read, plan, edit or auto. */
@@ -229,19 +236,27 @@ object Prefs {
     fun init(ctx: Context, force: Boolean = false) {
         if (::sp.isInitialized && !force) return
         sp = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+        // An empty prefs file means this install has never been used; an upgraded profile has other keys and skips the tour.
+        val freshInstall = sp.all.isEmpty()
         // Device-gate enrollment was removed in 1.7.7: drop the old per-device token and host list.
         Secret.init(ctx); Secret.put("deviceGate", null); sp.edit().remove("gatedHosts").apply()
         appCtx = ctx.applicationContext
         searchChosen = runCatching { SearchEngine.valueOf(sp.getString("search", "")!!) }.getOrNull()
         modePicked = runCatching { Mode.valueOf(sp.getString("mode", "")!!) }.getOrNull()
         searchFallback = runCatching { SearchEngine.valueOf(sp.getString("searchFallback", "")!!) }.getOrNull()?.takeIf { it != SearchEngine.LODICA } ?: SearchEngine.GOOGLE
-        darkPages = sp.getBoolean("darkPages", true)
+        // 1.23: "Dark mode" and "Force dark" merged into one three-way choice.
+        darkMode = runCatching { DarkMode.valueOf(sp.getString("darkMode", "")!!) }.getOrNull()
+            ?: if (sp.contains("darkPages") || sp.contains("forceDark")) {
+                if (sp.getBoolean("forceDark", false)) DarkMode.FORCED else if (!sp.getBoolean("darkPages", true)) DarkMode.LIGHT else DarkMode.SYSTEM
+            } else DarkMode.SYSTEM
         httpsOnly = sp.getBoolean("httpsOnly", true)
         dummyLogin = sp.getBoolean("dummyLogin", true)
         pinPhonePasswords = sp.getBoolean("pinPhonePasswords", true)
         liveChat = sp.getBoolean("liveChat", true)
         dnsRules = sp.getString("dnsRules", "") ?: ""
         searchWords = sp.getString("searchWords", "") ?: ""
+        lodicaKeyword = sp.getBoolean("lodicaKeyword", true)
+        tourDone = if (sp.contains("tourDone")) sp.getBoolean("tourDone", false) else !freshInstall
         showRedirectOrigin = sp.getBoolean("showRedirectOrigin", false)
         aiAlways = sp.getBoolean("aiAlways", false)
         googleOverview = sp.getBoolean("googleOverview", false)
@@ -300,7 +315,6 @@ object Prefs {
         sp.getStringSet("menuPins", null)?.let { menuPins = it.toSet() }
         widgetText = sp.getString("widgetText", "") ?: ""
         widgetShape = sp.getString("widgetShape", "pill") ?: "pill"
-        forceDark = sp.getBoolean("forceDark", false)
         speed = sp.getFloat("speed", 1f)
         quality = sp.getInt("quality", 720)
         qualities = sp.getStringSet("qualities", emptySet())!!.mapNotNull { e ->
@@ -402,10 +416,9 @@ object Prefs {
 
     fun updateSearchFallback(v: SearchEngine) { searchFallback = v; sp.edit().putString("searchFallback", v.name).apply(); Helper.push() }
     fun updateSearch(v: SearchEngine) { searchChosen = v; sp.edit().putString("search", v.name).apply(); Helper.push() }
-    fun updateForceDark(v: Boolean) { forceDark = v; sp.edit().putBoolean("forceDark", v).apply(); Engine.applyPrefs(); Helper.push() }
     fun updateMode(v: Mode) { modePicked = v; sp.edit().putString("mode", v.name).apply(); Engine.applyMode(); Helper.push() }
 
-    fun updateDarkPages(v: Boolean) { darkPages = v; sp.edit().putBoolean("darkPages", v).apply(); Engine.applyPrefs(); Helper.push() }
+    fun updateDarkMode(v: DarkMode) { darkMode = v; sp.edit().putString("darkMode", v.name).apply(); Engine.applyPrefs(); Helper.push() }
     fun updateHttpsOnly(v: Boolean) { httpsOnly = v; sp.edit().putBoolean("httpsOnly", v).apply(); Engine.applyPrefs() }
     /** User shortcuts as (url, name) pairs. */
     fun quickList(): List<Pair<String, String>> = quickSites.lines().mapNotNull { l ->
@@ -470,6 +483,8 @@ object Prefs {
     fun updateAiAgentMaxSteps(v: Int) { if (v < 1) return; aiAgentMaxSteps = v; sp.edit().putInt("aiAgentMaxSteps", v).apply() }
     fun updateShowRedirectOrigin(v: Boolean) { showRedirectOrigin = v; sp.edit().putBoolean("showRedirectOrigin", v).apply() }
     fun updateSearchWords(v: String) { searchWords = v.trim(); sp.edit().putString("searchWords", searchWords).apply(); Helper.push() }
+    fun updateLodicaKeyword(v: Boolean) { lodicaKeyword = v; sp.edit().putBoolean("lodicaKeyword", v).apply(); Helper.push() }
+    fun updateTourDone(v: Boolean) { tourDone = v; sp.edit().putBoolean("tourDone", v).apply() }
     fun searchWordPairs(): List<List<String>> = searchWords.lines().mapNotNull { l ->
         val w = l.trim().substringBefore(' ').lowercase()
         val u = l.trim().substringAfter(' ', "").trim()
@@ -668,6 +683,8 @@ object Prefs {
             val u = w[1]
             return applyOwnDns(if (schemes.any { u.startsWith(it, ignoreCase = true) }) u else "https://$u")
         }
+        // A word the user added for "lodica" wins; otherwise the built-in shortcut sends you to the project page.
+        if (lodicaKeyword && t.equals("lodica", ignoreCase = true)) return "https://github.com/bent-syntax/lodica-browser"
         val looksLikeHost = !t.contains(' ') &&
             (Regex("^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(/.*)?$").matches(t) || t.startsWith("localhost") ||
                 isCustomHost(t.substringBefore('/').substringBefore(':')))

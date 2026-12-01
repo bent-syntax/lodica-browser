@@ -33,6 +33,8 @@ object Ui {
     var siteOpen by mutableStateOf(false)
     var qrOpen by mutableStateOf(false)
     var editing by mutableStateOf(false)
+    /** First-run browser tour; also opened from Settings to replay it. */
+    var tourOpen by mutableStateOf(false)
     /** otpauth-migration:// link waiting for the import dialog in Settings. */
     var pendingMigration by mutableStateOf<String?>(null)
     var pendingUnlock by mutableStateOf<String?>(null)

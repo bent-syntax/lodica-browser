@@ -22,6 +22,8 @@ pub struct Query<'a> {
     pub language: &'a str,
     /// (word, url) pairs from Settings > Search > Search words.
     pub words: &'a [(String, String)],
+    /// Whether the built-in "lodica" shortcut is on.
+    pub lodica_keyword: bool,
     pub lodica_available: bool,
 }
 
@@ -70,12 +72,17 @@ pub fn with_language(url: &str, language: &str) -> String {
     u.to_string()
 }
 
-fn word_target(text: &str, words: &[(String, String)]) -> Option<String> {
+fn word_target(text: &str, words: &[(String, String)], lodica_keyword: bool) -> Option<String> {
     let w = text.to_lowercase();
-    let (_, u) = words.iter().find(|(k, u)| k.trim().to_lowercase() == w && !u.trim().is_empty())?;
-    let u = u.trim();
-    let l = u.to_lowercase();
-    Some(if SCHEMES.iter().any(|s| l.starts_with(s)) { u.to_string() } else { format!("https://{u}") })
+    if let Some((_, u)) = words.iter().find(|(k, u)| k.trim().to_lowercase() == w && !u.trim().is_empty()) {
+        let u = u.trim();
+        let l = u.to_lowercase();
+        return Some(if SCHEMES.iter().any(|s| l.starts_with(s)) { u.to_string() } else { format!("https://{u}") });
+    }
+    if lodica_keyword && w == "lodica" {
+        return Some("https://github.com/bent-syntax/lodica-browser".into());
+    }
+    None
 }
 
 fn is_label(l: &str) -> bool {
@@ -109,7 +116,7 @@ pub fn resolve(input: &str, q: &Query) -> String {
             return format!("{}{}", t[..i].to_lowercase(), &t[i..]);
         }
     }
-    if let Some(w) = word_target(t, q.words) {
+    if let Some(w) = word_target(t, q.words, q.lodica_keyword) {
         return w;
     }
     let hp = t.split(['/', '?', '#']).next().unwrap_or("");
@@ -233,7 +240,7 @@ pub fn desktop_input(host: &str, user: &serde_json::Value) -> bool {
 
 pub fn defaults() -> serde_json::Value {
     serde_json::json!({
-        "search": "", "searchFallback": "DUCKDUCKGO", "darkPages": true, "forceDark": false, "chatScale": 100, "remoteTest": false, "remoteTestAlways": false, "testUnlocked": false, "chatEmojiScale": 150, "httpsOnly": true, "dummyLogin": true, "autoArchiveDays": 14,
+        "search": "", "searchFallback": "DUCKDUCKGO", "darkMode": "system", "chatScale": 100, "remoteTest": false, "remoteTestAlways": false, "testUnlocked": false, "chatEmojiScale": 150, "httpsOnly": true, "dummyLogin": true, "autoArchiveDays": 14,
         "desktopDefault": true, "routeVps": false, "direct": [], "cookieReject": true, "smartschoolMs": false, "spell": true, "spellAuto": false, "selTranslate": false, "adBlockMode": "browser", "adBlockLevel": "standard", "translateAi": false, "spellLangs": ["en"], "speed": 1,
         "quality": 720, "qualities": {}, "userAgent": "DEFAULT", "lite": [], "compat": [], "language": "EN",
         "pcTabs": false, "pcUnlock": "pinphone", "themeFrom": "newest", "shareHistory": false, "linkShare": { "tabs": true }, "ai": false, "aiAlways": false, "aiAgentMode": "edit", "aiAgentMaxSteps": 20, "aiChatDir": "", "trusted": [], "showRedirectOrigin": false,
@@ -259,6 +266,14 @@ impl Prefs {
             map.extend(saved);
         }
         map.remove("gatedHosts");
+        if !map.contains_key("darkMode") && (map.contains_key("darkPages") || map.contains_key("forceDark")) {
+            let forced = map.get("forceDark").and_then(|v| v.as_bool()).unwrap_or(false);
+            let light = map.get("darkPages").and_then(|v| v.as_bool()) == Some(false);
+            let mode = if forced { "forced" } else if light { "light" } else { "system" };
+            map.insert("darkMode".into(), serde_json::Value::from(mode));
+        }
+        map.remove("darkPages");
+        map.remove("forceDark");
         let mut p = Prefs { map };
         let known = |t: &[(&str, &str)], v: &str| t.iter().any(|e| e.0 == v);
         let search = p.str("search").to_string();
@@ -274,6 +289,9 @@ impl Prefs {
         }
         if !known(LANGUAGES, p.str("language")) {
             p.map.insert("language".into(), "EN".into());
+        }
+        if !matches!(p.str("darkMode"), "light" | "system" | "forced") {
+            p.map.insert("darkMode".into(), "system".into());
         }
         p
     }
@@ -304,6 +322,7 @@ impl Prefs {
                 "search" => v.is_empty() || ENGINES.iter().any(|e| e.0 == v),
                 "userAgent" => AGENTS.iter().any(|a| a.0 == v),
                 "language" => LANGUAGES.iter().any(|l| l.0 == v),
+                "darkMode" => matches!(v, "light" | "system" | "forced"),
                 // A holiday theme only applies once it has been claimed.
                 "theme" => !holiday_ids.contains(&v) || self.list("claimedThemes").iter().any(|c| c == v),
                 _ => true,
@@ -410,7 +429,7 @@ mod tests {
     use super::*;
 
     fn q<'a>(words: &'a [(String, String)]) -> Query<'a> {
-        Query { search: "", fallback: "DUCKDUCKGO", language: "EN", words, lodica_available: false }
+        Query { search: "", fallback: "DUCKDUCKGO", language: "EN", words, lodica_keyword: true, lodica_available: false }
     }
 
     #[test]
@@ -430,6 +449,12 @@ mod tests {
         let words = vec![("yt".to_string(), "youtube.com".to_string())];
         let mut qq = q(&words);
         assert_eq!(resolve("YT", &qq), "https://youtube.com");
+        assert_eq!(resolve("lodica", &qq), "https://github.com/bent-syntax/lodica-browser");
+        qq.lodica_keyword = false;
+        assert_eq!(resolve("lodica", &qq), "https://duckduckgo.com/?q=lodica");
+        qq.lodica_keyword = true;
+        let own = vec![("lodica".to_string(), "example.org/mine".to_string())];
+        assert_eq!(resolve("lodica", &q(&own)), "https://example.org/mine");
         qq.lodica_available = true;
         assert_eq!(resolve("hi", &qq), "lodica://search/search.html?q=hi");
         qq.search = "GOOGLE";
@@ -476,12 +501,18 @@ mod tests {
         assert_eq!(p.str("searchFallback"), "DUCKDUCKGO");
         assert_eq!(p.str("userAgent"), "DEFAULT");
         assert_eq!(p.str("language"), "EN");
+        assert_eq!(p.str("darkMode"), "system");
+        assert_eq!(Prefs::load(r#"{"forceDark":true}"#).str("darkMode"), "forced");
+        assert_eq!(Prefs::load(r#"{"darkPages":false}"#).str("darkMode"), "light");
+        assert_eq!(Prefs::load(r#"{"darkMode":"nope"}"#).str("darkMode"), "system");
         assert!(p.get("gatedHosts").is_none());
         assert_eq!(p.get("speed").and_then(|v| v.as_u64()), Some(2));
         assert_eq!(Prefs::load("garbage").str("theme"), "system");
         assert!(!p.set("nope", 1.into(), &[]));
         assert!(!p.set("search", "BAD".into(), &[]));
         assert!(!p.set("language", 5.into(), &[]));
+        assert!(!p.set("darkMode", "blue".into(), &[]));
+        assert!(p.set("darkMode", "forced".into(), &[]));
         assert!(p.set("search", "GOOGLE".into(), &[]));
         assert!(!p.set("theme", "snow".into(), &["snow"]));
         p.set("claimedThemes", serde_json::json!(["snow"]), &[]);

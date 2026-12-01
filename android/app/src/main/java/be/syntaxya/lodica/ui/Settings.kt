@@ -97,6 +97,7 @@ import be.syntaxya.lodica.engine.LinkKey
 import be.syntaxya.lodica.engine.PcTabs
 import be.syntaxya.lodica.engine.Prefs
 import be.syntaxya.lodica.engine.Mode
+import be.syntaxya.lodica.engine.DarkMode
 import be.syntaxya.lodica.engine.TestSession
 import be.syntaxya.lodica.engine.Meter
 import be.syntaxya.lodica.engine.UserAgent
@@ -235,6 +236,7 @@ fun SettingsScreen() {
                 if (it == SearchEngine.LODICA && !Relay.available) { Ui.screen = Screen.Browser; Relay.reopenSetup() }
             }
             if (Relay.available) EnginePicker("Fallback search engine", Prefs.searchFallback, SearchEngine.entries.filter { it != SearchEngine.LODICA }) { Prefs.updateSearchFallback(it) }
+            SwitchRow("Lodica keyword", "Typing lodica opens the Lodica project page instead of searching. A word you added yourself for lodica still wins", Prefs.lodicaKeyword) { Prefs.updateLodicaKeyword(it) }
             DnsSection(wordsOnly = true)
             Section("Address bar suggestions")
             SwitchRow("Autocorrect in address bar", "Keyboard corrects and suggests words while you type a search. Off keeps URLs untouched", Prefs.autoCorrect) { Prefs.updateAutoCorrect(it) }
@@ -280,8 +282,18 @@ fun SettingsScreen() {
                     Section("Theme")
                     ThemePicker()
                     Section("Page colours")
-            SwitchRow("Dark mode", "Sites that have a dark mode switch to it", Prefs.darkPages) { Prefs.updateDarkPages(it) }
-            SwitchRow("Force dark", "Make every page dark, even sites with no dark mode", Prefs.forceDark) { Prefs.updateForceDark(it) }
+            Text(
+                "Dark mode", color = Muted, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            Text(
+                "Sites with their own dark mode switch to it. Forced also darkens sites that have none.", color = Muted, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DarkMode.entries.forEach { m -> Chip(m.label, Prefs.darkMode == m) { Prefs.updateDarkMode(m) } }
+            }
+            Spacer(Modifier.height(8.dp))
             SwitchRow("Fit desktop sites to the phone", "Reflow pages built for desktop so they fit the screen and work like a mobile site. Use Desktop site in the tab menu to see the original", Prefs.mobileFit) { Prefs.updateMobileFit(it) }
             SwitchRow("Match Google to the theme", "Colour Google Search with the Lodica theme", Prefs.googleTheme) { Prefs.updateGoogleTheme(it) }
                 }
@@ -620,6 +632,7 @@ fun SettingsScreen() {
                 SwitchRow("Frame time overlay", "Shows fps and slow frames on pages", Diag.overlay) { Diag.enableOverlay(it) }
             }
             var notes by remember { mutableStateOf(false) }
+            LinkRow("Take the tour") { Ui.tourOpen = true }
             LinkRow("What's new") { notes = true }
             if (notes) {
                 val text = remember {
@@ -1819,6 +1832,7 @@ private val SettingsIndex = listOf(
     SettingsEntry("Fallback search engine", 0, "lodica search server unavailable"),
     SettingsEntry("Desktop sites", 1, "request desktop"),
     SettingsEntry("Search words", 0, "typed word opens site shortcut youtube"),
+    SettingsEntry("Lodica keyword", 0, "typed word opens project page github shortcut"),
     SettingsEntry("Show original domain after redirects", 1, "redirect origin address bar"),
     SettingsEntry("User agent", 12, "browser identity"),
     SettingsEntry("Language", 1, "accept language"),
@@ -1833,7 +1847,7 @@ private val SettingsIndex = listOf(
     SettingsEntry("Extensions", 8, "addons add-ons"),
     SettingsEntry("Theme", 3, "colours dark light logo icon"),
     SettingsEntry("Search widget", 3, "home screen"),
-    SettingsEntry("Dark pages", 3, "force dark websites"),
+    SettingsEntry("Dark mode", 3, "force dark websites light system"),
     SettingsEntry("Background", 4, "wallpaper image"),
     SettingsEntry("Show notes on start page", 4, "notebook notes widget"),
     SettingsEntry("Smartschool planner", 4,"ics calendar agenda schedule"),
@@ -1870,6 +1884,7 @@ private val SettingsIndex = listOf(
     SettingsEntry("Inbox", 11, "mail"),
     SettingsEntry("Server setup", 11, "disconnect link"),
     SettingsEntry("Version and what's new", 13, "about updates patch notes"),
+    SettingsEntry("Take the tour", 13, "onboarding tutorial walkthrough basics replay"),
 )
 
 

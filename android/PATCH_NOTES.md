@@ -1,3 +1,12 @@
+## 1.23.0
+
+- Settings: dark mode is one choice now: light, system default or forced dark. Pages follow a system theme change too.
+- Settings: the Lodica keyword switch opens the project page when you type lodica. A word you added for lodica still wins.
+- New profiles get a short tour; replay it from Settings > About > Take the tour.
+- Address bar: press and hold the left or right edge, then drag to move the cursor through a long link.
+- Tapping the focused address bar no longer hides the keyboard; Back or Go closes it.
+- Hearth setup is unchanged: your own address and key in Settings > Ask AI.
+
 ## 1.22.3
 
 - Fixed a crash at launch on Android 17.

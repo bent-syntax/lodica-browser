@@ -2,6 +2,12 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.23.0 (versionCode 304)
+
+- Desktop and Android: a single dark mode choice (light, system default, forced dark), a stable settings page, a first-run tour with replay, and the opt-in Lodica keyword.
+- Android: long-press and drag on the address bar edges moves the cursor through long links; tapping the focused bar keeps the keyboard open.
+- Hearth remains user-supplied and user-configured, with the same opt-in provider on both platforms.
+
 ## 1.22.3 (versionCode 303)
 
 - Android: fixed a crash at launch (a NullPointerException in GeckoView's panZoomController while the page view had no session yet), seen on Android 17.

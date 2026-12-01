@@ -327,7 +327,7 @@ function connect() {
       browser.storage.local.set({ page: Object.assign({}, msg.page, { lite: cfg.lite }) });
       try {
         const bs = browser.browserSettings && browser.browserSettings.overrideContentColorScheme;
-        if (bs) bs.set({ value: msg.page.dark || msg.page.darkPages ? "dark" : "light" });
+        if (bs) { if (msg.page.scheme === "dark" || msg.page.scheme === "light") bs.set({ value: msg.page.scheme }); else bs.clear({}); }
       } catch (e) {}
     } else if (msg && msg.type === "config") {
       // The small first config has no page options. Keep asking until the full one arrives.
@@ -356,7 +356,7 @@ function connect() {
       // Force the page colour scheme; the engine setting alone did not stop sites from going dark.
       try {
         const bs = browser.browserSettings && browser.browserSettings.overrideContentColorScheme;
-        if (bs) bs.set({ value: msg.page && (msg.page.dark || msg.page.darkPages) ? "dark" : "light" });
+        if (bs) { if (msg.page && (msg.page.scheme === "dark" || msg.page.scheme === "light")) bs.set({ value: msg.page.scheme }); else bs.clear({}); }
       } catch (e) {}
       syncListeners();
       if (msg.page) { allFrames(msg.mode === "FEATURES"); probe(msg.mode === "MEDIUM"); }

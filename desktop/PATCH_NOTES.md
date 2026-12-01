@@ -1,3 +1,11 @@
+## 1.23.0
+
+- Settings: dark mode is one choice now: light, system default or forced dark.
+- Settings: the Lodica keyword switch opens the project page when you type lodica. A word you added for lodica still wins.
+- Settings: changing a toggle no longer jumps the page to the bottom.
+- New profiles get a short tour; replay it from Settings > About > Take the tour.
+- Hearth setup is unchanged: your own address and key in Settings > Ask AI, now documented and covered by a mock-server test.
+
 ## 1.22.3
 
 - Maintenance release; the Android app has the fix.

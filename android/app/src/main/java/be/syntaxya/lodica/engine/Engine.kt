@@ -118,8 +118,11 @@ object Engine {
         }
     }
 
-    private fun colorScheme() =
-        if (Prefs.darkPages || Prefs.forceDark) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+    private fun colorScheme() = when (Prefs.darkMode) {
+        DarkMode.LIGHT -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+        DarkMode.FORCED -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
+        DarkMode.SYSTEM -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+    }
 
     private fun insecurePolicy() =
         if (Prefs.httpsOnly) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.HTTPS_ONLY_PRIVATE

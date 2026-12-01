@@ -51,6 +51,12 @@ const refreshSettings = debounce(() => {
   renderSettings();
 }, 50);
 
+/** Reapplies after the browser has laid out the new rows: setting scrollTop right after a rebuild can be clamped to the
+ * old (pre-layout) scrollHeight, which looks like the page jumping to the bottom when a toggle adds or removes rows. */
+function restoreScroll(b, top) {
+  b.scrollTop = top;
+  requestAnimationFrame(() => { requestAnimationFrame(() => { if (b.isConnected) b.scrollTop = top; }); });
+}
 function renderSettings() {
   if (!SET.L) return;
   if (deferSettingsRender(document.activeElement)) return;
@@ -63,7 +69,7 @@ function renderSettings() {
   SET.shownTab = SET.tab;
   cardify(pane);
   add(b, [pane]);
-  b.scrollTop = top;
+  restoreScroll(b, top);
 }
 /** Groups every run of rows between two section headings into one rounded card. */
 function cardify(pane) {
@@ -105,6 +111,7 @@ function secSearch() {
   const out = [secHead("Search"), chips(optList(S.engines), cur, (k) => setPref("search", k))];
   out.push(setRow("Fallback search engine", S.relayAvail ? "Used when Lodica Search is chosen but the server cannot be reached" : "Lodica Search is not available on this computer, so this engine is used"),
     chips(optList(S.engines).filter((o) => o.key !== "LODICA"), S.prefs.searchFallback || "GOOGLE", (k) => setPref("searchFallback", k)));
+  out.push(setToggle("lodicaKeyword", "Lodica keyword", "Typing lodica opens the Lodica project page instead of running a web search. A word you added yourself for lodica still wins"));
   out.push(setRow("Reverse image search", "Right-click an image and choose Search image, or circle one with Ctrl+Alt+C. The picture is sent to this engine"),
     chips([{ key: "google", label: "Google" }, { key: "bing", label: "Bing" }, { key: "yandex", label: "Yandex" }], S.prefs.reverseEngine || "google", (k) => setPref("reverseEngine", k)));
   return out;
@@ -120,8 +127,10 @@ function secBrowsing() {
     setToggle("musicLyrics", "Spotify lyrics on every tab", "Show a small lyrics panel for the song playing in the Spotify web player")];
 }
 function secDarkPages() {
-  return [secHead("Page colours", "pages"), setToggle("darkPages", "Dark mode", "Sites that have a dark mode switch to it"),
-    setToggle("forceDark", "Force dark", "Make every page dark, even sites with no dark mode"),
+  const cur = S.prefs.darkMode || "system";
+  return [secHead("Page colours", "pages"),
+    setRow("Dark mode", "Sites with their own dark mode switch to it. Forced also darkens sites that have none",
+      chips([{ key: "light", label: "Light" }, { key: "system", label: "System default" }, { key: "forced", label: "Forced dark" }], cur, (k) => setPref("darkMode", k))),
     setToggle("googleTheme", "Match Google to the theme", "Colour Google Search with the Lodica theme")];
 }
 function secHttps() { return [secHead("Connections", "connections"), setToggle("httpsOnly", "HTTPS-only", "Upgrade every connection, warn on plain HTTP"), S.relayAvail ? setToggle("routeVps", "Route through VPS", "Send browsing through your server's tunnel. Logins and payments stay direct") : null]; }

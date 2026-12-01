@@ -1,6 +1,6 @@
 // Bridge to the in-page helper (preload/content.js): hidden-email fill, one-time codes,
 // saved logins, reader text, site icons and data use. Mirrors the Android Helper object.
-const { ipcMain, net } = require("electron");
+const { ipcMain, net, nativeTheme } = require("electron");
 const crypto = require("crypto");
 const Relay = require("./relay");
 const prefs = require("./prefs");
@@ -145,7 +145,7 @@ function pageState(tab) {
     cookies: p.cookieReject && !prefs.isTrusted(host),
     msLogin: !!p.smartschoolMs && /(^|\.)smartschool\.be$/i.test(host),
     ads: !prefs.isTrusted(host) && !prefs.isCompat(host),
-    dark: !!p.forceDark,
+    dark: p.darkMode === "forced",
     spell: { on: !!p.spell, auto: !!p.spellAuto, langs: p.spellLangs },
     selTranslate: !!p.selTranslate,
     fx: fxKind(),
@@ -161,12 +161,19 @@ function pageState(tab) {
 /** Per-site override for a hostname (exact or parent domain), or null. Used by the preload at document start. */
 function overrideFor(host) { return prefs.siteOverride(host); }
 
-/** "Dark mode" makes every page see a dark scheme, whatever the system uses, so sites with their own dark mode switch to it; off means light. */
+/** Light always shows the page a light scheme; System follows the real desktop theme; Forced always shows dark (and forces a
+ * remap in pageState().dark for sites with no dark mode of their own). Sites with their own dark mode switch to it in System
+ * and Forced; Light never does. */
+function schemeFor() {
+  if (prefs.p.darkMode === "light") return "light";
+  if (prefs.p.darkMode === "forced") return "dark";
+  return nativeTheme.shouldUseDarkColors ? "dark" : "light";
+}
 function syncScheme(wc) {
   try {
     if (/^gemini\.google\.com$/.test(new URL(wc.getURL()).hostname)) return; // no debugger on web apps that cannot take any page tampering
     if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
-    wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: prefs.p.darkPages ? "dark" : "light" }] }).catch(() => {});
+    wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: schemeFor() }] }).catch(() => {});
   } catch { /* debugger busy or view gone */ }
 }
 

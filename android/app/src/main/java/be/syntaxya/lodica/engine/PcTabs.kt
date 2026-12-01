@@ -510,7 +510,7 @@ object PcTabs {
         "savedThemes" to JsonArray(Prefs.savedThemes.map { t -> JsonObject(mapOf("name" to JsonPrimitive(t.name), "bg" to JsonPrimitive(t.bg),
             "text" to JsonPrimitive(t.text), "accent" to JsonPrimitive(t.accent), "accent2" to JsonPrimitive(t.accent2)) + t.extra.mapValues { JsonPrimitive(it.value) } + themeExtras(t.light, t.anim)) }),
         "language" to JsonPrimitive(Prefs.language.name),
-        "darkPages" to JsonPrimitive(Prefs.darkPages),
+        "darkMode" to JsonPrimitive(Prefs.darkMode.name.lowercase()),
         "httpsOnly" to JsonPrimitive(Prefs.httpsOnly),
         "search" to JsonPrimitive(Prefs.searchPicked?.name ?: ""),
         "searchFallback" to JsonPrimitive(Prefs.searchFallback.name),
@@ -518,6 +518,7 @@ object PcTabs {
         "spell" to JsonPrimitive(Prefs.spell),
         "spellAuto" to JsonPrimitive(Prefs.spellAuto),
         "searchWords" to JsonArray(Prefs.searchWordPairs().map { (w, u) -> JsonObject(mapOf("word" to JsonPrimitive(w), "url" to JsonPrimitive(u))) }),
+        "lodicaKeyword" to JsonPrimitive(Prefs.lodicaKeyword),
         "shortcutNames" to JsonPrimitive(Prefs.shortcutNames),
         "autoTop" to JsonPrimitive(Prefs.quickAuto),
         "startNotes" to JsonPrimitive(Prefs.startNotes),
@@ -584,7 +585,7 @@ object PcTabs {
         str("language")?.let { n -> Language.values().firstOrNull { it.name == n }?.let { if (it != Prefs.language) Prefs.updateLanguage(it) } }
         str("search")?.let { n -> SearchEngine.values().firstOrNull { it.name == n }?.let { if (it != Prefs.searchPicked) Prefs.updateSearch(it) } }
         str("searchFallback")?.let { n -> SearchEngine.values().firstOrNull { it.name == n }?.let { if (it != Prefs.searchFallback) Prefs.updateSearchFallback(it) } }
-        bool("darkPages")?.let { if (it != Prefs.darkPages) Prefs.updateDarkPages(it) }
+        str("darkMode")?.let { n -> DarkMode.entries.firstOrNull { it.name.lowercase() == n }?.let { if (it != Prefs.darkMode) Prefs.updateDarkMode(it) } }
         bool("httpsOnly")?.let { if (it != Prefs.httpsOnly) Prefs.updateHttpsOnly(it) }
         bool("cookieReject")?.let { if (it != Prefs.cookieReject) Prefs.updateCookieReject(it) }
         bool("spell")?.let { if (it != Prefs.spell) Prefs.updateSpell(it) }
@@ -598,6 +599,7 @@ object PcTabs {
             }.joinToString("\n")
             if (lines != Prefs.searchWords) Prefs.updateSearchWords(lines)
         }
+        bool("lodicaKeyword")?.let { if (it != Prefs.lodicaKeyword) Prefs.updateLodicaKeyword(it) }
         bool("shortcutNames")?.let { if (it != Prefs.shortcutNames) Prefs.updateShortcutNames(it) }
         bool("autoTop")?.let { if (it != Prefs.quickAuto) Prefs.updateQuickAuto(it) }
         bool("startNotes")?.let { if (it != Prefs.startNotes) Prefs.updateStartNotes(it) }

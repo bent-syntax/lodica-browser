@@ -196,6 +196,8 @@ async function start() {
   subscribe();
   checkCrash();
   checkLock();
+  // A brand-new profile only (main.js decides that); let the window settle before covering it.
+  if (S.prefs && !S.prefs.tourDone) setTimeout(() => { if (typeof openTour === "function") openTour(); }, 600);
 }
 start();
 

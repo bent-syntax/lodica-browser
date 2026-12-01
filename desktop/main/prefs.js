@@ -27,7 +27,7 @@ const QUALITIES = [144, 240, 360, 480, 720, 1080, 1440, 2160];
 const ALWAYS_COMPAT = new Set(["accounts.google.com", "accounts.youtube.com", "myaccount.google.com", "gds.google.com", "gemini.google.com"]);
 
 const DEFAULTS = {
-  search: "", searchFallback: "GOOGLE", darkPages: true, forceDark: false, googleTheme: false, chatScale: 100, toastSecs: 3, reverseEngine: "google", remoteTest: false, remoteTestAlways: false, testUnlocked: false, chatEmojiScale: 150, chatColors: {}, chatShapes: {}, httpsOnly: true, dummyLogin: true, autoArchiveDays: 14,
+  search: "", searchFallback: "GOOGLE", darkMode: "system", googleTheme: false, chatScale: 100, toastSecs: 3, reverseEngine: "google", remoteTest: false, remoteTestAlways: false, testUnlocked: false, chatEmojiScale: 150, chatColors: {}, chatShapes: {}, httpsOnly: true, dummyLogin: true, autoArchiveDays: 14,
   desktopDefault: true, routeVps: false, direct: [], cookieReject: true, smartschoolMs: false, spell: true, spellAuto: false, selTranslate: false, coupons: true, adBlockMode: "browser", adBlockLevel: "standard", perfMode: "medium", translateAi: false, spellLangs: ["en"], speed: 1,
   quality: 720, qualities: {}, userAgent: "DEFAULT", lite: [], compat: [], language: "EN",
   pcTabs: false, pcRemote: false, pcUnlock: "pinphone", themeFrom: "newest", shareHistory: false, linkShare: { tabs: true }, ai: false, aiAlways: false, aiModel: "claude-haiku-5-5", aiAgentMode: "edit", aiAgentMaxSteps: 20, aiChatDir: "", trusted: [], showRedirectOrigin: false,
@@ -37,13 +37,25 @@ const DEFAULTS = {
   uiAlpha: 100, uiBlur: false,
   theme: "system", vertTabs: false, barBottom: false, vertWidth: 256, vertCollapsed: true, historySuggest: true, ramSaving: true,
   bg: { type: "none", value: "", dim: 0, blur: 0 }, keybinds: {}, mouse: { middle: "closeTab", back: "back", forward: "forward" },
+  lodicaKeyword: true, tourDone: false,
 };
 
 const HOLIDAY_IDS = require("./holidays").HOLIDAYS.map(h => h.id);
 const events = new EventEmitter();
-const p = Object.assign({}, DEFAULTS, store.load("prefs", {}));
+const stored = store.load("prefs", {});
+const p = Object.assign({}, DEFAULTS, stored);
 // Device-gate enrollment was removed in 1.7.7: drop the old per-device token and host list.
 delete p.gatedHosts;
+// 1.23: "Dark mode" and "Force dark" merged into one three-way choice (light, system, forced).
+if (stored.darkMode === undefined && (stored.darkPages !== undefined || stored.forceDark !== undefined)) {
+  p.darkMode = stored.forceDark ? "forced" : stored.darkPages === false ? "light" : "system";
+}
+delete p.darkPages;
+delete p.forceDark;
+if (!["light", "system", "forced"].includes(p.darkMode)) p.darkMode = "system";
+// The onboarding tour is only for a brand-new profile; an empty stored object is the shortcut for "never run before"
+// (upgrade when a cleaner first-run signal exists, e.g. one set by the installer).
+if (p.tourDone === false && !("tourDone" in stored) && Object.keys(stored).length > 0) p.tourDone = true;
 try { require("fs").rmSync(require("path").join(require("electron").app.getPath("userData"), "deviceGate.bin"), { force: true }); } catch {}
 // An empty engine means "not chosen yet": Google.
 if (p.search && !ENGINES[p.search]) p.search = "";
@@ -58,6 +70,7 @@ function set(key, value) {
   if (!(key in DEFAULTS)) return;
   const table = { search: ENGINES, userAgent: AGENTS, language: LANGUAGES }[key];
   if (table && value !== "" && !(value in table)) return;
+  if (key === "darkMode" && !["light", "system", "forced"].includes(value)) return;
   // A holiday theme only applies once it has been claimed.
   if (key === "theme" && HOLIDAY_IDS.includes(value) && !p.claimedThemes.includes(value)) return;
   p[key] = value;
@@ -117,13 +130,17 @@ function withLanguage(url) {
   } catch { return url; }
 }
 
+/** The built-in shortcut for "lodica"; a rule the user added for the same word still wins. */
+const LODICA_KEYWORD_URL = "https://github.com/bent-syntax/lodica-browser";
 /** The site a typed word is set to open (Settings > Search > Search words), or null. */
 function wordTarget(text) {
   const w = text.toLowerCase();
   const hit = (Array.isArray(p.searchWords) ? p.searchWords : []).find(r => r && typeof r.word === "string" && r.word.trim().toLowerCase() === w && typeof r.url === "string" && r.url.trim());
-  if (!hit) return null;
-  const u = hit.url.trim();
-  return SCHEMES.some(s => u.toLowerCase().startsWith(s)) ? u : "https://" + u;
+  if (hit) {
+    const u = hit.url.trim();
+    return SCHEMES.some(s => u.toLowerCase().startsWith(s)) ? u : "https://" + u;
+  }
+  return p.lodicaKeyword && w === "lodica" ? LODICA_KEYWORD_URL : null;
 }
 const isBareIp = hp => /^(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(hp) || hp.startsWith("[");
 const SCHEMES = ["http://", "https://", "about:", "file://", "data:", "view-source:", "lodica://", "chrome://"];
@@ -205,5 +222,5 @@ function acceptLanguage() {
 module.exports = {
   p, set, events, ENGINES, AGENTS, LANGUAGES, QUALITIES, qualityFor, setQuality, isLite, toggleLite,
   isForcedCompat, isCompat, setCompat, isTrusted, setTrusted, addDirect, withLanguage, resolve, searchQuery,
-  userAgentValue, siteOverride, agentFor, clientHints, DEFAULT_UA, acceptLanguage, bare,
+  wordTarget, LODICA_KEYWORD_URL, userAgentValue, siteOverride, agentFor, clientHints, DEFAULT_UA, acceptLanguage, bare,
 };

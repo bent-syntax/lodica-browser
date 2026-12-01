@@ -229,6 +229,9 @@ button.row:hover,.row.click:hover{background:var(--hover)}
 .screen .ico.big{width:56px;height:56px}
 .layer.screenL{bottom:56px}
 .screen .btns{display:flex;gap:8px;margin-top:8px}
+.tour-dots{display:flex;gap:6px}
+.tour-dot{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.tour-dot.on{background:var(--amber)}
 
 /* reader / AI text */
 .prose{padding:4px 24px 24px;font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word;user-select:text}

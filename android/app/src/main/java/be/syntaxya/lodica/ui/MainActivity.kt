@@ -84,6 +84,17 @@ class MainActivity : HostActivity() {
         })
 
         setContent {
+            // New profiles get one tour, after the server wizard (if any) is out of the way.
+            LaunchedEffect(Relay.setupDone) {
+                if (Relay.setupDone && !Prefs.tourDone) {
+                    kotlinx.coroutines.delay(900)
+                    Ui.tourOpen = true
+                }
+            }
+            // A system theme change while "System default" is chosen must repaint pages too.
+            LaunchedEffect(be.syntaxya.lodica.ui.theme.ThemeState.systemDark) {
+                if (Prefs.darkMode == be.syntaxya.lodica.engine.DarkMode.SYSTEM) be.syntaxya.lodica.engine.Helper.push()
+            }
             LaunchedEffect(TabManager.fullscreen) {
                 val c = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
                 if (TabManager.fullscreen) {
@@ -91,7 +102,7 @@ class MainActivity : HostActivity() {
                     c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                 } else c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             }
-            LodicaTheme { HolidayFxHost { Intro { StartMotion { if (Relay.setupDone) LodicaRoot() else SetupScreen() } }; TestSessionBar(); LinkConfirmDialog(); UnlockAskDialog() } } }
+            LodicaTheme { HolidayFxHost { Intro { StartMotion { if (Relay.setupDone) LodicaRoot() else SetupScreen() } }; TestSessionBar(); LinkConfirmDialog(); UnlockAskDialog(); TourHost() } } }
     }
 
     /** Shown on the launch after a crash, before the engine starts, so the cause can be read and copied. */

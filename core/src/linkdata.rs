@@ -308,10 +308,10 @@ pub fn notes_for_sync(list: &Value, budget: usize) -> Vec<Value> {
     out
 }
 
-const SETTINGS: [&str; 29] = [
-    "theme", "customTheme", "savedThemes", "language", "darkPages", "httpsOnly", "search", "searchFallback", "adBlockLevel",
+const SETTINGS: [&str; 30] = [
+    "theme", "customTheme", "savedThemes", "language", "darkMode", "httpsOnly", "search", "searchFallback", "adBlockLevel",
     "cookieReject", "spell", "spellAuto", "spellLangs", "selTranslate", "translateAi", "chatScale", "chatEmojiScale", "uiBlur",
-    "uiAlpha", "vertTabs", "barBottom", "bg", "searchWords", "shortcutNames", "autoTop", "startNotes", "startPlanner",
+    "uiAlpha", "vertTabs", "barBottom", "bg", "searchWords", "lodicaKeyword", "shortcutNames", "autoTop", "startNotes", "startPlanner",
     "plannerPos", "notesPos",
 ];
 const THEME_COLORS: [&str; 14] =

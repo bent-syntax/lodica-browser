@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -345,10 +346,13 @@ internal fun selectPathOnWordPick(old: TextFieldValue, new: TextFieldValue): Tex
 private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
     var focused by remember { mutableStateOf(false) }
     val currentQuery by rememberUpdatedState(query)
     val density = LocalDensity.current
     var fieldWidth by remember { mutableFloatStateOf(0f) }
+    // While an edge long-press is walking the caret, the selection-handle gesture below must not adjust it too.
+    var edgeCursor by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         focus.requestFocus()
         // Show the keyboard explicitly: the focus request alone can leave it hidden when the bar is opened from a widget or shortcut.
@@ -397,6 +401,32 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                 decorationBox = { inner ->
                     Box(
                         Modifier.fillMaxWidth().onSizeChanged { fieldWidth = it.width.toFloat() }
+                            // Chrome-style cursor nudge: hold the left or right edge, then drag to walk the caret through a long URL.
+                            // The field scrolls the caret into view, so the rest of the link becomes visible without selecting it.
+                            .pointerInput(fieldWidth) {
+                                val edge = with(density) { 24.dp.toPx() }
+                                var startX = 0f
+                                var dragged = 0f
+                                detectHorizontalDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        startX = it.x; dragged = 0f
+                                        edgeCursor = startX < edge || startX > fieldWidth - edge
+                                        if (edgeCursor) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onHorizontalDrag = { change, amount ->
+                                        if (edgeCursor) {
+                                            change.consume()
+                                            dragged += amount
+                                            val q = currentQuery
+                                            val caret = q.selection.start.coerceAtMost(q.selection.end)
+                                            val next = edgeScrollOffset(q.text, caret, (startX + dragged).coerceIn(0f, fieldWidth), fieldWidth, edge)
+                                            onQuery(q.copy(selection = TextRange(next)))
+                                        }
+                                    },
+                                    onDragEnd = { edgeCursor = false },
+                                    onDragCancel = { edgeCursor = false },
+                                )
+                            }
                             // Dragging a selection handle to the edge extends it; the field then scrolls the caret into view.
                             .pointerInput(fieldWidth) {
                                 val edge = with(density) { 24.dp.toPx() }
@@ -406,6 +436,7 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         if (event.changes.none { it.pressed }) break
+                                        if (edgeCursor) continue
                                         val x = event.changes.last().position.x
                                         val dx = when {
                                             x < edge -> -(edge - x)

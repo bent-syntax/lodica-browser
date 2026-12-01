@@ -84,7 +84,12 @@ object Helper {
         val msg = try { JSONObject().put("type", "config").put("enabled", on).put("auth", if (on) Relay.proxyAuth else "")
                 .put("direct", JSONArray(Prefs.direct.toList()))
                 .put("lite", JSONArray(Prefs.lite.toList()))
-                .put("page", JSONObject().put("cookies", Prefs.cookieReject).put("msLogin", Prefs.smartschoolMs).put("dark", Prefs.forceDark || Prefs.darkPages).put("darkPages", Prefs.darkPages)
+                .put("page", JSONObject().put("cookies", Prefs.cookieReject).put("msLogin", Prefs.smartschoolMs).put("dark", Prefs.darkMode == DarkMode.FORCED)
+                    .put("scheme", when (Prefs.darkMode) {
+                        DarkMode.LIGHT -> "light"
+                        DarkMode.FORCED -> "dark"
+                        DarkMode.SYSTEM -> if (be.syntaxya.lodica.ui.theme.ThemeState.systemDark) "dark" else "light"
+                    })
                     .put("spell", JSONObject().put("on", Prefs.spell).put("auto", Prefs.spellAuto).put("langs", JSONArray(Prefs.spellLangs.toList()))).put("speed", Prefs.speed.toDouble())
                     .put("quality", Prefs.quality).put("qualities", JSONObject(Prefs.qualities as Map<*, *>)).put("theme", themeJson()).put("googleTheme", Prefs.googleTheme).put("mobileFit", Prefs.mobileFit))
                 .put("api", if (Relay.available) Relay.apiToken else "")

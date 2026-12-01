@@ -7,7 +7,7 @@ const relay = require("./relay");
 const store = require("./store");
 const prefs = require("./prefs");
 
-const SETTINGS = new Set(["theme", "darkPages", "forceDark", "chatScale", "chatEmojiScale", "cookieReject", "spell", "spellAuto", "uiAlpha", "uiBlur",
+const SETTINGS = new Set(["theme", "darkMode", "lodicaKeyword", "chatScale", "chatEmojiScale", "cookieReject", "spell", "spellAuto", "uiAlpha", "uiBlur",
   "vertTabs", "barBottom", "vertWidth", "vertCollapsed", "historySuggest", "mouse", "keybinds", "quality", "language", "userAgent", "desktopDefault",
   "holidayFx", "emojiPicker", "autoTop", "bg"]);
 const SKIP = /vault|password|credential/i;
