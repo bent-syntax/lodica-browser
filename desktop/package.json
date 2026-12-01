@@ -25,10 +25,12 @@
     "tesseract.js": "7.0.0"
   },
   "devDependencies": {
-    "electron": "44.6.0",
+    "electron": "github:castlabs/electron-releases#v44.10.1+wvcus",
     "electron-builder": "26.15.3"
   },
   "build": {
+    "electronVersion": "44.10.1",
+    "electronDist": "node_modules/electron/dist",
     "appId": "be.syntaxya.lodica",
     "productName": "Lodica",
     "copyright": "Lodica contributors",

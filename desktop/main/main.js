@@ -553,7 +553,12 @@ if (process.platform === "win32") app.commandLine.appendSwitch("enable-features"
 // halves benchmark scores. The window is always drawn by us, so skip the check.
 if (process.platform === "win32") { app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion"); app.commandLine.appendSwitch("disable-backgrounding-occluded-windows"); }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Widevine DRM (Spotify, Netflix...) comes with the castlabs Electron build as a component; wait for it, but never block startup for long.
+  try {
+    const { components } = require("electron");
+    if (components && components.whenReady) await Promise.race([components.whenReady(), new Promise((r) => setTimeout(r, 20000))]);
+  } catch (e) { console.error("widevine", e.message); }
   // Dark mode set to "system": re-colour every open page when the desktop theme changes.
   const onSchemeChange = () => { if (require("./prefs").p.darkMode === "system") require("./helper").pushPage(); };
   require("./systheme").follow(nativeTheme, onSchemeChange); // Linux: follow Hyprland/KDE/GNOME/GTK dark-light preference

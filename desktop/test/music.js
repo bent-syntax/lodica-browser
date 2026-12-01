@@ -141,6 +141,8 @@ assert.strictEqual(music.pickLyrics([], {}).lines.length, 0);
   assert.ok(read('main/ui.js').includes('initLyrics') && read('main/ui.js').includes('placeLyrics'));
   assert.ok(read('ui/index.html').includes('js/music.js'));
   assert.ok(read('main/commands.js').includes('on("music.play"'));
+  assert.ok(read('main/main.js').includes('components.whenReady'), 'Spotify needs Widevine: wait for the CDM component');
+  assert.ok(/castlabs\/electron-releases/.test(read('package.json')), 'castlabs Electron build ships Widevine support');
   music.stop();
   console.log('spotify lyrics ok');
 })().catch(e => { console.error(e); process.exitCode = 1; });
