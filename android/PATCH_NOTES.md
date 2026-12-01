@@ -1,4 +1,4 @@
-## 1.23.0
+## 1.22.4
 
 - Settings: dark mode is one choice now: light, system default or forced dark. Pages follow a system theme change too.
 - Settings: the Lodica keyword switch opens the project page when you type lodica. A word you added for lodica still wins.

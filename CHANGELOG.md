@@ -2,8 +2,10 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
-## 1.23.0 (versionCode 304)
+## 1.22.4 (versionCode 304)
 
+- Desktop: Spotify and other DRM sites play in the browser again (the app now ships with Widevine).
+- Desktop: the Spotify lyrics show one line at a time, centred at the top of the page.
 - Desktop and Android: a single dark mode choice (light, system default, forced dark), a stable settings page, a first-run tour with replay, and the opt-in Lodica keyword.
 - Android: long-press and drag on the address bar edges moves the cursor through long links; tapping the focused bar keeps the keyboard open.
 - Hearth remains user-supplied and user-configured, with the same opt-in provider on both platforms.

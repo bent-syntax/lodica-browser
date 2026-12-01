@@ -1,5 +1,7 @@
-## 1.23.0
+## 1.22.4
 
+- Desktop: Spotify and other DRM sites play in the browser again (the app now ships with Widevine).
+- Desktop: the Spotify lyrics show one line at a time, centred at the top of the page.
 - Settings: dark mode is one choice now: light, system default or forced dark.
 - Settings: the Lodica keyword switch opens the project page when you type lodica. A word you added for lodica still wins.
 - Settings: changing a toggle no longer jumps the page to the bottom.
