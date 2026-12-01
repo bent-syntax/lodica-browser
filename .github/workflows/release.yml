@@ -98,6 +98,12 @@ jobs:
       - name: Install dependencies
         working-directory: desktop
         run: npm ci
+      - name: Fetch the Widevine-enabled Electron binary
+        working-directory: desktop
+        shell: bash
+        run: |
+          [ -d node_modules/electron/dist ] || node node_modules/electron/install.js
+          ls node_modules/electron/dist | head -5
       - name: Build Rust addon
         working-directory: relay/native
         shell: bash
