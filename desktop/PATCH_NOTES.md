@@ -1,3 +1,12 @@
+## 1.22.15
+
+- PDFs: big local PDFs load faster and PDFs opened from the web are no longer laggy.
+- Tour: ten steps; each one moves on by itself after you use the highlighted control.
+- Zoom: a zoom percentage shows in the address bar while a site is zoomed; click it to reset. Ctrl and = zooms in on any keyboard.
+- Extension stores: the Add to Chrome and Add to Firefox buttons become Install into Lodica again.
+- Phone screen: Connect works without typing an address, adb is downloaded when the computer has none, and screen sharing says why it cannot start.
+- Media: playback problems are written to media-debug.log in the app data folder to help trace audio that stops.
+
 ## 1.22.14
 
 - PDFs opened from your files now load and show (bigger files used to arrive cut off).

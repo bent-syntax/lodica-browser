@@ -1,3 +1,7 @@
+## 1.22.15
+
+- Maintenance release; the desktop app has the fixes.
+
 ## 1.22.14
 
 - Passwords: the Bitwarden file export no longer ends up empty (the file picker used to lock the screen it was started from). A Vaultwarden error now shows the server version.

@@ -2,6 +2,15 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.15 (versionCode 315)
+
+- Desktop: PDFs: big local PDFs load faster and PDFs opened from the web are no longer laggy.
+- Desktop: Tour: ten steps; each one moves on by itself after you use the highlighted control.
+- Desktop: Zoom: a zoom percentage shows in the address bar while a site is zoomed; click it to reset. Ctrl and = zooms in on any keyboard.
+- Desktop: Extension stores: the Add to Chrome and Add to Firefox buttons become Install into Lodica again.
+- Desktop: Phone screen: Connect works without typing an address, adb is downloaded when the computer has none, and screen sharing says why it cannot start.
+- Desktop: Media: playback problems are written to media-debug.log in the app data folder to help trace audio that stops.
+
 ## 1.22.14 (versionCode 314)
 
 - Android: Passwords: the Bitwarden file export no longer ends up empty (the file picker used to lock the screen it was started from). A Vaultwarden error now shows the server version.
