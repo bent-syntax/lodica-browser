@@ -1,3 +1,7 @@
+## 1.22.14
+
+- Passwords: the Bitwarden file export no longer ends up empty (the file picker used to lock the screen it was started from). A Vaultwarden error now shows the server version.
+
 ## 1.22.13
 
 - Passwords: the Bitwarden file export no longer ends up empty; if it cannot be written the app says why. Vaultwarden errors show the server's full reply.

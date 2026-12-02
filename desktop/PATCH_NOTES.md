@@ -1,3 +1,9 @@
+## 1.22.14
+
+- PDFs opened from your files now load and show (bigger files used to arrive cut off).
+- Tour: it lights the real toolbar controls and moves on only after you use each one.
+- Vaultwarden: an error now shows the server version.
+
 ## 1.22.13
 
 - Vaultwarden: errors show the server's full reply, and you can export a Bitwarden file.

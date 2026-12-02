@@ -2,6 +2,13 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.14 (versionCode 314)
+
+- Android: Passwords: the Bitwarden file export no longer ends up empty (the file picker used to lock the screen it was started from). A Vaultwarden error now shows the server version.
+- Desktop: PDFs opened from your files now load and show (bigger files used to arrive cut off).
+- Desktop: Tour: it lights the real toolbar controls and moves on only after you use each one.
+- Desktop: Vaultwarden: an error now shows the server version.
+
 ## 1.22.13 (versionCode 313)
 
 - Android: Passwords: the Bitwarden file export no longer ends up empty; if it cannot be written the app says why. Vaultwarden errors show the server's full reply.
