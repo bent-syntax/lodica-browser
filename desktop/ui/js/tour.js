@@ -4,10 +4,14 @@
 // Steps: { sel: CSS selector of the control (null = no control), title, body, done: text shown after the action, when: () => bool (skip the step if false) }.
 const TOUR_STEPS = [
   { sel: "#bar .pill", title: "Search or type an address", body: "This is the address bar. Click it to try.", done: "That is it. Type a search or a web address and press Enter." },
-  { sel: "#bar button[title=\"Tabs\"]", title: "Tabs", body: "This button shows how many tabs are open. Click it to see them all.", done: "Here are your tabs. Close the view again when you are ready." },
-  { sel: "#bar .shd", title: "Built-in protection", body: "Ads and trackers are blocked everywhere. This shield turns that off for the site you are on. Click it to try (click again to turn it back on).", done: "The shield changed. Click it again to switch back.", when: () => !!document.querySelector("#bar .shd:not([disabled])"), whenNot: "Open any website first and the shield becomes available." },
-  { sel: "#bar .ib.tile", title: "Ask AI", body: "Link an AI in Settings and ask about the page you are on. Click to open the AI panel.", done: "The AI panel is open. Close it with the same button.", when: () => !!document.querySelector("#bar .ib.tile") },
-  { sel: "#bar button[title=\"Menu\"]", title: "Menu", body: "Settings, history, downloads and more are in this menu. Click it to open.", done: "That is the menu. Settings has themes, search words, dark mode and more." },
+  { sel: "#bar button[title=\"Tabs\"]", title: "Tabs", body: "This button shows how many tabs are open. Click it to see them all.", done: "Here are your tabs." },
+  { sel: "#bar button[title^=\"Back\"]", title: "Back", body: "Go back to the page before. Click it to try (it only works once you have visited a page).", done: "Back works. Alt + Left does the same.", when: () => !!document.querySelector("#bar button[title^=\"Back\"]:not([disabled])"), whenNot: "Visit a page or two first and Back becomes available." },
+  { sel: "#bar button[title^=\"Reload\"], #bar button[title=\"Stop\"]", title: "Reload", body: "Load the page again. Click it to try.", done: "Reloading. F5 does the same." },
+  { sel: "#bar .shd", title: "Built-in protection", body: "Ads and trackers are blocked everywhere. This shield turns that off for the site you are on. Click it to try.", done: "The shield changed. Click it again later to switch back.", when: () => !!document.querySelector("#bar .shd:not([disabled])"), whenNot: "Open any website first and the shield becomes available." },
+  { sel: "#bar .pib[title=\"Reader\"]", title: "Reader view", body: "Strips a page down to its text. Click it to try on an article.", done: "That is the reader view.", when: () => !!document.querySelector("#bar .pib[title=\"Reader\"]:not([disabled])"), whenNot: "Open an article first and the reader view becomes available." },
+  { sel: "#bar button[title*=\"ownload\"]", title: "Downloads", body: "Your downloads live here. Click it to see them.", done: "That is your download list.", when: () => !!document.querySelector("#bar button[title*=\"ownload\"]") },
+  { sel: "#bar .ib.tile", title: "Ask AI", body: "Link an AI in Settings and ask about the page you are on. Click to open the AI panel.", done: "The AI panel opens here.", when: () => !!document.querySelector("#bar .ib.tile") },
+  { sel: "#bar button[title=\"Menu\"]", title: "Menu", body: "Settings, history, find in page, zoom and more are in this menu. Click it to open.", done: "That is the menu. Settings has themes, search words and dark mode." },
   { sel: null, title: "That is the tour", body: "You can take it again any time from Settings > About > Take the tour." },
 ];
 let TOUR = null;
@@ -61,7 +65,13 @@ function openTour() {
       // The control keeps working; using it is what completes the step.
       cleanup();
       if (t && !acted && !blocked) {
-        const on = () => { acted = true; setTimeout(() => { draw(); }, 350); };
+        // Using the control completes the step: show a short "nice", then move on by itself (Next stays for anyone who wants to stay).
+        const on = () => {
+          acted = true;
+          const at = i;
+          setTimeout(() => { if (TOUR && i === at && acted) draw(); }, 250);
+          setTimeout(() => { if (TOUR && i === at && acted && i < TOUR_STEPS.length - 1) go(i + 1); }, 1700);
+        };
         t.addEventListener("click", on, { once: true, capture: true });
         cleanup = () => t.removeEventListener("click", on, true);
       } else cleanup = () => {};

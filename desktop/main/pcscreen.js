@@ -6,7 +6,7 @@ const devices = require("./devices");
 const osinput = require("./osinput");
 
 let deps = null, sharing = false, timer = 0, polling = false, watcher = 0, capturing = false;
-let target = "", inputApi = null;
+let target = "", inputApi = null, lastError = "";
 
 function init(d) {
   deps = d;
@@ -50,10 +50,13 @@ async function upload() {
   if (!sharing || !deps || capturing) return;
   capturing = true;
   try {
-    const jpeg = await captureFrame();
-    if (!jpeg || !sharing) return;
-    await relay.requestRaw("PUT", "/api/pcscreen?deviceId=" + encodeURIComponent(getTarget()), 15000, jpeg);
-  } catch { /* a display can disappears while it is captured */ }
+    let jpeg = null;
+    try { jpeg = await captureFrame(); } catch (e) { jpeg = null; }
+    if (!jpeg) { lastError = "This computer did not allow capturing the screen."; return; }
+    if (!sharing) return;
+    const [status] = await relay.requestRaw("PUT", "/api/pcscreen?deviceId=" + encodeURIComponent(getTarget()), 15000, jpeg);
+    lastError = status === 200 || status === 204 ? "" : "The Lodica server did not accept the screen (" + status + "). Is the phone linked?";
+  } catch { lastError = "Could not reach the Lodica server. A school network may block it."; }
   finally { capturing = false; }
 }
 
@@ -84,8 +87,10 @@ async function start(phoneId) {
   setTarget(phoneId);
   if (!getTarget()) return false;
   sharing = true;
-  // The renderer owns the docked controller panel; never reserve the AI panel's BrowserView here.
-  upload();
+  lastError = "";
+  // The first frame decides whether casting can work at all: say why when it cannot, instead of showing an empty panel.
+  await upload();
+  if (lastError) { sharing = false; return false; }
   timer = setInterval(upload, 200);
   poll();
   return true;
@@ -99,4 +104,5 @@ async function stop() {
   return true;
 }
 
-module.exports = { init, start, stop, on, apply, checkRequest, target: getTarget, setTarget };
+const error = () => lastError;
+module.exports = { error, init, start, stop, on, apply, checkRequest, target: getTarget, setTarget };

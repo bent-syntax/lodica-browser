@@ -2422,26 +2422,3 @@ if (typeof ipcRenderer !== "undefined" && window === window.top && /^https?:$/.t
   addEventListener("scroll", clear, { capture: true, passive: true });
   document.addEventListener("click", onClick, true);
 })();
-
-
-// Chrome Web Store: the page's "Add to Chrome" button becomes "Install into Lodica" and installs the extension here.
-if (/^(chromewebstore\.google\.com|chrome\.google\.com)$/.test(location.hostname)) {
-  const extId = () => location.pathname.split("/").reverse().find((p) => /^[a-p]{32}$/.test(p)) || "";
-  const patchStore = () => {
-    if (!extId()) return;
-    for (const b of document.querySelectorAll("button, a[role=button]")) {
-      if (b.hasAttribute("data-lodica-install")) continue;
-      const t = (b.textContent || "").trim();
-      if (t.length > 40 || !/chrome/i.test(t) || /^(remove|verwijder|supprimer|entfernen|eliminar|rimuovi)/i.test(t)) continue;
-      b.setAttribute("data-lodica-install", "1");
-      b.textContent = "Install into Lodica";
-      b.addEventListener("click", async (e) => {
-        e.preventDefault(); e.stopImmediatePropagation();
-        b.textContent = "Installing…";
-        const r = await ipcRenderer.invoke("storeInstall", extId()).catch(() => null);
-        b.textContent = r && r.ok ? "Installed in Lodica" : (r && r.error) || "Could not install";
-      }, true);
-    }
-  };
-  window.addEventListener("DOMContentLoaded", () => { patchStore(); new MutationObserver(patchStore).observe(document.documentElement, { childList: true, subtree: true }); });
-}

@@ -34,7 +34,7 @@ function openPcScreen() {
           renderTargets();
           const ok = await inv("pcscreen.start", d.id);
           if (L.closed) return;
-          L.status.textContent = ok ? "Sharing the whole desktop with " + d.name : "Could not start sharing";
+          L.status.textContent = ok ? "Sharing the whole desktop with " + d.name : (await inv("pcscreen.error")) || "Could not start sharing. Is “Allow phone to control this PC” on in Settings?";
         },
       }));
     };
@@ -43,7 +43,7 @@ function openPcScreen() {
       if (L.closed) return;
       const ok = await inv("pcscreen.start", current);
       if (L.closed) return;
-      if (!ok) { L.close(); toast("Turn on “Allow phone to control this PC” in Settings first"); return; }
+      if (!ok) { const why = await inv("pcscreen.error"); L.close(); toast(why || "Turn on “Allow phone to control this PC” in Settings first"); return; }
       L.status.textContent = "Sharing this screen with the linked phone";
     }).catch(() => { if (!L.closed) L.status.textContent = "Could not reach the server. Close and reopen this panel to retry."; });
     return h("div", { class: "spage" },

@@ -83,7 +83,7 @@ function info(t) {
     private: t.private, host: t.host, https: t.url.startsWith("https://") || t.url.startsWith("lodica://"),
     blocked: t.blocked, trusted: prefs.isTrusted(t.host), lite: prefs.isLite(t.host), compat: prefs.isCompat(t.host),
     desktop: t.desktop, emailForm: t.emailForm, emailFocus: t.emailFocus, routed: relay.routed(t.url),
-    audio: t.audio, speed: prefs.p.speed, quality: prefs.qualityFor(t.host) ?? prefs.p.quality,
+    audio: t.audio, zoom: wc ? Math.round(100 * Math.pow(1.2, wc.getZoomLevel())) : 100, speed: prefs.p.speed, quality: prefs.qualityFor(t.host) ?? prefs.p.quality,
     origin: home ? "" : (ownNameFor(t.host) || (prefs.p.showRedirectOrigin ? t.origin || "" : "")),
     split: inSplit(t), crashed: t.crashed, locked: locked && t.private, home, lastUsed: t.lastUsed, archived: t.archived,
   };
@@ -180,6 +180,7 @@ function wire(t, wc) {
       if (!t.private && d.url.startsWith("lodica://search/")) require("./search").prefetchUrl(d.url);
     }
   });
+  wc.on("zoom-changed", () => pushTab(t)); // Ctrl + wheel
   wc.on("did-navigate", (_, navUrl) => {
     const isErr = errorpage.isErrorUrl(navUrl);
     let url = isErr ? errorpage.failedOf(navUrl) || t.url : navUrl;

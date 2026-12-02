@@ -230,14 +230,37 @@ function open(id, anchor) {
 }
 
 /** Load every enabled extension. Call once after the app is ready. */
-/** "Install into Lodica" on the Chrome Web Store page (preload/content.js): only that site may ask, and only for an extension ID. */
+/** Firefox add-on page: look the add-on up on addons.mozilla.org, download its file and install it like a local .xpi (asks about its permissions first). */
+async function installFromAmo(slug) {
+  if (!/^[A-Za-z0-9_@.%-]{1,80}$/.test(String(slug))) return { ok: false, error: "Not an add-on page" };
+  try {
+    const meta = await (await fetch("https://addons.mozilla.org/api/v5/addons/addon/" + encodeURIComponent(decodeURIComponent(slug)) + "/?lang=en-US")).json();
+    const xpi = meta && meta.current_version && meta.current_version.file && meta.current_version.file.url;
+    if (!/^https:\/\/addons\.mozilla\.org\//.test(String(xpi))) return { ok: false, error: "No installable file for this add-on" };
+    const res = await fetch(xpi);
+    if (!res.ok) return { ok: false, error: "Download failed (" + res.status + ")" };
+    const tmp = path.join(require("os").tmpdir(), "lodica-amo-" + Date.now() + ".xpi");
+    fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
+    try {
+      const { dialog, BrowserWindow } = require("electron");
+      const r = await installLocal(tmp, async (name, perms) => (await dialog.showMessageBox(BrowserWindow.getAllWindows()[0], {
+        type: "question", buttons: ["Add", "Cancel"], defaultId: 0, cancelId: 1, title: "Add to Lodica",
+        message: "Add " + name + " to Lodica?", detail: perms.length ? "It asks for: " + perms.join(", ") : "It asks for no special permissions.",
+      })).response === 0);
+      return r.ok ? { ok: true } : { ok: false, error: r.canceled ? "Cancelled" : r.error };
+    } finally { fs.rmSync(tmp, { force: true }); }
+  } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 160) }; }
+}
+
+/** "Install into Lodica" on the Chrome Web Store and Firefox add-on pages (preload/content.js): only those sites may ask, and only for an extension ID or add-on name. */
 function listenStore() {
   const { ipcMain } = require("electron");
-  ipcMain.handle("storeInstall", async (e, id) => {
+  ipcMain.handle("storeInstall", async (e, arg) => {
     let host = "";
     try { host = new URL(e.senderFrame ? e.senderFrame.url : e.sender.getURL()).hostname; } catch { /* no url */ }
-    if (!/^(chromewebstore\.google\.com|chrome\.google\.com)$/.test(host) || !/^[a-p]{32}$/.test(String(id))) return { ok: false, error: "Not allowed" };
-    const r = await install(String(id));
+    if (arg && typeof arg === "object" && arg.amo) return host === "addons.mozilla.org" ? installFromAmo(arg.amo) : { ok: false, error: "Not allowed" };
+    if (!/^(chromewebstore\.google\.com|chrome\.google\.com)$/.test(host) || !/^[a-p]{32}$/.test(String(arg))) return { ok: false, error: "Not allowed" };
+    const r = await install(String(arg));
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   });
 }

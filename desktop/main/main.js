@@ -181,6 +181,7 @@ function servePdf(req, u) {
 // A PDF that loaded once stays readable while its tab is open: after a session expiry the same address answers with a
 // login page, so a later fetch that is not a PDF is served from the copy kept here (shortcut: 20 files in memory).
 const pdfKeep = new Map();
+const pdfLoading = new Map();
 /** A whole PDF as 200, or the asked part as 206 with its Content-Range (pdf.js reads big files in pieces). */
 function pdfBytes(buf, range) {
   const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
@@ -191,30 +192,51 @@ function pdfBytes(buf, range) {
   return new Response(buf.subarray(a, b + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${b}/${buf.length}` } });
 }
 
+/** A local PDF: only the asked bytes are read from disk (pdf.js asks for many small pieces; reading the whole file each time made big PDFs crawl). */
+async function localPdf(file, range) {
+  const size = (await fs.promises.stat(file)).size;
+  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
+  const m = /bytes=(\d*)-(\d*)/.exec(range || "");
+  if (!m) return new Response(await fs.promises.readFile(file), { headers: h });
+  const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], size - 1) : size - 1;
+  if (a > b || a >= size) return new Response("Range not satisfiable", { status: 416, headers: { ...h, "Content-Range": `bytes */${size}` } });
+  const fh = await fs.promises.open(file, "r");
+  try {
+    const buf = Buffer.alloc(b - a + 1);
+    await fh.read(buf, 0, buf.length, a);
+    return new Response(buf, { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${b}/${size}` } });
+  } finally { await fh.close(); }
+}
+
 async function fetchPdf(target, headers, range) {
   // A local file: file:// answers a Range request with the asked bytes but status 200 and no Content-Range, which pdf.js reads as the
-  // whole file, so any PDF over its first chunk arrived cut off and showed nothing. Read the file and answer ranges properly.
+  // whole file, so any PDF over its first chunk arrived cut off and showed nothing.
   if (/^file:/i.test(target)) {
-    try { return pdfBytes(await fs.promises.readFile(require("url").fileURLToPath(target)), range); }
+    try { return await localPdf(require("url").fileURLToPath(target), range); }
     catch { return new Response("Not found", { status: 404 }); }
   }
+  // A remote PDF is downloaded once and every later piece pdf.js asks for comes from memory: asking the server per piece made big PDFs very laggy.
   const kept = pdfKeep.get(target);
-  const res = await net.fetch(target, { headers }).catch(() => null);
-  const type = res ? res.headers.get("content-type") || "" : "";
-  if (res && res.ok && /pdf/i.test(type)) {
-    // Rebuild the response: net.fetch leaves content-encoding/length headers that no longer match the decoded body.
-    const buf = Buffer.from(await res.arrayBuffer());
-    const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
-    const cr = res.headers.get("content-range");
-    if (cr) h["Content-Range"] = cr;
-    if (res.status === 200 && !range) {
-      pdfKeep.delete(target); pdfKeep.set(target, buf);
-      if (pdfKeep.size > 20) pdfKeep.delete(pdfKeep.keys().next().value);
-    }
-    return new Response(buf, { status: res.status, headers: h });
+  if (kept) return pdfBytes(kept, range);
+  // pdf.js fires several requests at once at the start: they all wait for the same download.
+  let job = pdfLoading.get(target);
+  if (!job) {
+    job = (async () => {
+      const res = await net.fetch(target).catch(() => null);
+      const type = res ? res.headers.get("content-type") || "" : "";
+      if (res && res.ok && /pdf/i.test(type)) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        pdfKeep.set(target, buf);
+        if (pdfKeep.size > 8) pdfKeep.delete(pdfKeep.keys().next().value);
+        return buf;
+      }
+      return res;
+    })().finally(() => pdfLoading.delete(target));
+    pdfLoading.set(target, job);
   }
-  if (!kept) return res || new Response("Not found", { status: 502 });
-  return pdfBytes(kept, range);
+  const got = await job;
+  if (Buffer.isBuffer(got)) return pdfBytes(got, range);
+  return got || new Response("Not found", { status: 502 });
 }
 
 function registerProtocol(ses) {
@@ -380,7 +402,29 @@ function swipeNav(wc) {
   });
 }
 
+// Media diagnostics (open.spotify.com, YouTube...): playback starts/pauses and the page's DRM/media errors go to media-debug.log in the
+// app data folder, so "audio stops after a few seconds" can be traced to a license or network error instead of guessed at.
+const mediaLog = (line) => {
+  try {
+    const f = path.join(app.getPath("userData"), "media-debug.log");
+    if (fs.existsSync(f) && fs.statSync(f).size > 200000) fs.writeFileSync(f, "");
+    fs.appendFileSync(f, new Date().toISOString() + " " + line + "\n");
+  } catch { /* no disk */ }
+};
+function watchMedia(wc) {
+  const where = () => { try { return new URL(wc.getURL()).hostname; } catch { return ""; } };
+  wc.on("media-started-playing", () => mediaLog("playing " + where()));
+  wc.on("media-paused", () => mediaLog("paused " + where()));
+  wc.on("console-message", (e) => {
+    const text = String((e && e.message) || "");
+    if (/EME|license|widevine|key ?system|CDM|MEDIA_ERR|decrypt|DRM|playback|NotAllowed|Autoplay/i.test(text)) mediaLog("console " + where() + ": " + text.slice(0, 300));
+  });
+  wc.on("render-process-gone", (e, d) => mediaLog("renderer gone " + where() + ": " + (d && d.reason)));
+  wc.on("unresponsive", () => mediaLog("unresponsive " + where()));
+}
+
 function onView(t, wc) {
+  watchMedia(wc);
   wc.on("before-input-event", (e, i) => {
     if (i.type === "keyDown" && i.control && i.alt && i.shift && i.key.toLowerCase() === "d") {
       global.lodicaSwipeDebug = !global.lodicaSwipeDebug; dbg.counts = {}; e.preventDefault(); return;
@@ -577,7 +621,7 @@ app.whenReady().then(async () => {
   nativeTheme.on("updated", onSchemeChange); // Windows/macOS: Electron detects the OS theme itself
   for (const ses of sessions()) registerProtocol(ses);
   for (const ses of sessions()) {
-    for (const name of ["swipe", "translate", "youtube", "coupons"]) {
+    for (const name of ["swipe", "translate", "youtube", "coupons", "store"]) {
       try { ses.registerPreloadScript({ type: "frame", id: "lodica-" + name, filePath: path.join(ROOT, "preload", name + ".js") }); } catch (e) { console.error(name + " preload", e.message); }
     }
   }

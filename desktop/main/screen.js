@@ -133,9 +133,10 @@ async function adbDevices() {
 async function adbConnect(address) {
   const r = await runner().connect(address);
   if (r && r.ok) {
-    const existing = adb.pairedList().find((p) => p.serial === address);
-    adb.rememberPaired(address, existing && existing.name);
-    return { ...r, serial: address };
+    const serial = r.serial || address; // with no address typed, the phone found over mDNS
+    const existing = adb.pairedList().find((p) => p.serial === serial);
+    adb.rememberPaired(serial, existing && existing.name);
+    return { ...r, serial };
   }
   return r;
 }

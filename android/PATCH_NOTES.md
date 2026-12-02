@@ -12,7 +12,7 @@
 
 - Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.
 - Vaultwarden: saving a login to the server sends a fuller item, and an error now includes the server's reply.
-- Add-ons: on an addons.mozilla.org page an Install into Lodica button installs the add-on.
+- Add-ons: on a Firefox add-on page an Install into Lodica button installs the add-on.
 
 ## 1.22.11
 

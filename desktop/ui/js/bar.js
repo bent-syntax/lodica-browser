@@ -27,6 +27,12 @@ function hostPath(t) {
   return i < 0 ? [t] : [t.slice(0, i), h("span", { class: "path", text: t.slice(i) })];
 }
 
+// Shown while the site is zoomed (not 100%): click to go back to 100%.
+function zoomBadge(t) {
+  if (!t.zoom || t.zoom === 100) return null;
+  return h("button", { class: "pib zoom", title: "Zoom " + t.zoom + "%, click to reset", "aria-label": "Zoom " + t.zoom + " percent, click to reset", act: (e) => { e.stopPropagation(); inv("zoom", 0); } }, h("span", { text: t.zoom + "%" }));
+}
+
 function mainBar() {
   const t = S.tab, off = !!t.trusted, n = t.blocked || 0;
   const nav = [
@@ -46,7 +52,7 @@ function mainBar() {
     t.private ? h("span", { class: "tag", text: "Private" }) : null,
     h("span", { class: "txt" + (txt ? "" : " muted") }, ...(txt ? hostPath(txt) : [placeholder()])),
     t.routed ? h("button", { class: "pib amber", title: "Routed through VPS", act: (e) => { e.stopPropagation(); toast("Routed through VPS"); } }, ico("vpn")) : null,
-    shield, rd);
+    zoomBadge(t), shield, rd);
   const tc = h("span", { class: "tc" + (t.private ? " priv" : ""), text: cap(S.tabs.count || 0, ":D") });
   return [h("div", { class: "navg" }, nav), pill,
     S.prefs.ai ? h("button", { class: "ib tile", title: "Ask AI", act: () => inv("ai.panel.toggle") }, ico("ai")) : null,

@@ -40,6 +40,20 @@ function openKeyboard() {
 // Actions the renderer UI performs itself (it owns the sheets and the address field).
 const UI_ACTIONS = new Set(["address", "find", "switcher", "menu", "settings", "history", "downloads", "passwords", "notebook", "chat", "assistant"]);
 
+const ZOOMS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
+/** Browser zoom for the current site (Chromium keeps it per site): the next preset up or down, or back to 100%. */
+function zoomStep(dir) {
+  const wc = d.tabs.wcOf();
+  if (!wc || wc.isDestroyed()) return;
+  const pct = Math.round(100 * Math.pow(1.2, wc.getZoomLevel()));
+  let to = 100;
+  if (dir > 0) to = ZOOMS.find((z) => z > pct) || 500;
+  else if (dir < 0) to = [...ZOOMS].reverse().find((z) => z < pct) || 25;
+  wc.setZoomLevel(to === 100 ? 0 : Math.log(to / 100) / Math.log(1.2));
+  const t = d.tabs.current();
+  if (t) d.tabs.pushTab(t);
+}
+
 /** Run a keybindable action by id. UI-side actions are forwarded to the bar view. */
 function runKey(id) {
   const { tabs, ui, prefs } = d;
@@ -54,6 +68,9 @@ function runKey(id) {
     case "prevTab": tabs.cycle(-1); break;
     case "reload": tabs.reload(false); break;
     case "hardReload": tabs.reload(true); break;
+    case "zoomIn": zoomStep(1); break;
+    case "zoomOut": zoomStep(-1); break;
+    case "zoomReset": zoomStep(0); break;
     case "back": tabs.back(); break;
     case "forward": tabs.forward(); break;
     case "devtools": { const wc = tabs.wcOf(); if (wc && !wc.isDestroyed()) wc.toggleDevTools(); break; }
@@ -550,6 +567,7 @@ function init(deps) {
   on("room.remove", r => room.removeChat(str(r)));
   on("room.discover", () => room.discover());
   on("room.users", () => room.users());
+  on("zoom", (dir) => { zoomStep(Number(dir) || 0); return true; });
   on("room.groupInfo", (name) => room.groupInfo(str(name)));
   on("room.groupSet", (name, opts) => room.groupSet(str(name), { password: typeof opts?.password === "string" ? opts.password : undefined, inviteOnly: typeof opts?.inviteOnly === "boolean" ? opts.inviteOnly : undefined, invite: Array.isArray(opts?.invite) ? opts.invite.map(str).slice(0, 50) : undefined, remove: Array.isArray(opts?.remove) ? opts.remove.map(str).slice(0, 50) : undefined }));
   on("room.groupJoin", (name, password) => room.groupJoin(str(name), str(password)));
@@ -590,6 +608,7 @@ function init(deps) {
   on("pcscreen.start", (phoneId) => require("./pcscreen").start(phoneId));
   on("pcscreen.stop", () => require("./pcscreen").stop());
   on("pcscreen.state", () => require("./pcscreen").on());
+  on("pcscreen.error", () => require("./pcscreen").error());
   on("pcscreen.target", () => require("./pcscreen").target());
   on("relay.delete", id => relay.deleteMail(id));
   on("relay.own", email => relay.addOwn(email));

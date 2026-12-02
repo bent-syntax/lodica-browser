@@ -10,12 +10,23 @@ const KEY = {
   left: 21, right: 22, up: 19, down: 20,
 };
 
-const defaultRunner = (args, options) => new Promise((resolve, reject) => {
-  execFile("adb", args, { maxBuffer: 12 * 1024 * 1024, encoding: "buffer", ...options }, (err, stdout, stderr) => {
+const exec = (bin, args, options) => new Promise((resolve, reject) => {
+  execFile(bin, args, { maxBuffer: 12 * 1024 * 1024, encoding: "buffer", windowsHide: true, ...options }, (err, stdout, stderr) => {
     if (err) return reject(err);
     resolve(Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout || ""));
   });
 });
+// A school or work computer usually has no adb: when none is on the PATH, Google's platform-tools are downloaded once into the app data folder.
+const defaultRunner = async (args, options) => {
+  const tools = require("./adbtools");
+  try { return await exec(tools.path(), args, options); }
+  catch (e) {
+    if (!e || e.code !== "ENOENT") throw e;
+    const got = await tools.ensure();
+    if (!got.ok) throw new Error(got.error);
+    return exec(tools.path(), args, options);
+  }
+};
 
 /** `adb devices -l` -> [{ serial, model, state, online }]. */
 function parseDevices(text) {
@@ -162,9 +173,21 @@ function create(runner = defaultRunner, toJpeg = null, delay = (ms) => new Promi
       return { ok: /connected to|already connected/i.test(out), output: out.trim().slice(0, 300) };
     } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
   }
-  const connectAddress = (address) => cleanAddress(address)
-    ? connectRaw(address)
-    : Promise.resolve({ ok: false, error: "Enter an IP and port, for example 192.168.1.20:5555" });
+  /** Connect with no address typed: use the phone's wireless-debugging service found over mDNS (remembered phones first). */
+  async function connectAuto() {
+    let services = [];
+    try { services = parseMdns((await run(["mdns", "services"])).toString("utf8")); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
+    const known = pairedList().map((p) => String(p.serial).replace(/\._adb-tls-connect\._tcp$/, ""));
+    const ordered = services.slice().sort((a, b) => (known.includes(b.name) ? 1 : 0) - (known.includes(a.name) ? 1 : 0));
+    for (const svc of ordered) {
+      const r = await connectRaw(svc.address);
+      if (r.ok) return { ...r, serial: svc.address };
+    }
+    const live = (await devices().catch(() => [])).filter((d) => d.online && isWirelessSerial(d.serial));
+    if (live.length) return { ok: true, serial: live[0].serial, output: "Already connected" };
+    return { ok: false, error: "No phone found. On the phone turn on Wireless debugging (Developer options) and join the same Wi-Fi as this computer, or type the IP and port shown there." };
+  }
+  const connectAddress = (address) => cleanAddress(address) ? connectRaw(address) : connectAuto();
   const devices = async () => parseDevices((await run(["devices", "-l"])).toString("utf8"));
 
   /** Android's pairing port is one-shot; the real serial appears on the connection port or as an mDNS service. */
