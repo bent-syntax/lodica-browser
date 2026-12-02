@@ -113,7 +113,8 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
     return out;
   }
 
-  async function sync() {
+  /** [pushOnly] is the Export button: nothing is pulled, everything on this computer is sent and wins over the server's copy. */
+  async function sync(pushOnly = false) {
     if (!connected()) return { ok: false, error: "Not logged in" };
     if (busy) return { ok: false, error: "Already syncing" };
     busy = true; status = "Syncing…";
@@ -133,9 +134,9 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
       let pulled = 0, pushed = 0;
       for (const r of remote) {
         const l = local.find((x) => x.origin === r.origin && (x.user || "") === r.user);
-        if (!l) { vault.save(r.origin, r.user, r.pass); pulled++; continue; }
+        if (!l) { if (!pushOnly) { vault.save(r.origin, r.user, r.pass); pulled++; } continue; }
         if (l.pass === r.pass) continue;
-        if (r.at > (l.saved || 0)) { vault.save(r.origin, r.user, r.pass); pulled++; continue; }
+        if (!pushOnly && r.at > (l.saved || 0)) { vault.save(r.origin, r.user, r.pass); pulled++; continue; }
         const c = JSON.parse(JSON.stringify(r.raw));
         c.login.username = encrypt(l.user || "", r.keys); c.login.password = encrypt(l.pass, r.keys);
         const u = await call("PUT", server + "/api/ciphers/" + r.id, { body: c, bearer: tok });
@@ -160,7 +161,7 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
         if (!r.totp) continue;
         const t = otp.fromText(r.totp); if (!t) continue;
         known.add(norm(t.secret));
-        if (!mineOtp.some((m) => norm(m.secret) === norm(t.secret))) {
+        if (!pushOnly && !mineOtp.some((m) => norm(m.secret) === norm(t.secret))) {
           let host = ""; try { host = r.origin ? new URL(r.origin).hostname.replace(/^www\./, "") : ""; } catch { /* no host */ }
           otp.importMany([{ id: "vw-" + r.id, label: r.name || t.label, issuer: t.issuer, name: t.name, secret: norm(t.secret), digits: t.digits, period: t.period, algo: t.algo, host }]);
           pulled++;

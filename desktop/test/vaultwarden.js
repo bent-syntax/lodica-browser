@@ -89,6 +89,13 @@ const server = http.createServer((q, r) => {
   await api.sync();
   assert.strictEqual(local.find((e) => e.origin === 'https://github.com').pass, 'newer-remote');
 
+  // Export is push only: this computer's copy wins over a newer server copy and nothing is pulled.
+  local.find((e) => e.origin === 'https://github.com').pass = 'mine-wins'; local.find((e) => e.origin === 'https://github.com').saved = 1;
+  const before = log.length;
+  assert.ok((await api.sync(true)).ok);
+  assert.ok(log.slice(before).some((x) => x[0] === 'update' && x[1] === 'mine-wins'), JSON.stringify(log.slice(before)));
+  assert.strictEqual(local.find((e) => e.origin === 'https://github.com').pass, 'mine-wins');
+
   assert.strictEqual(await api.forget('https://github.com', 'octo'), true);
   assert.ok(log.some((x) => x[0] === 'delete' && /\/api\/ciphers\/c1\/delete/.test(x[1])), JSON.stringify(log));
   // The same account twice on the server: the newest copy is kept locally, the older one goes to the trash.

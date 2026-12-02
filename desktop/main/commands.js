@@ -620,6 +620,7 @@ function init(deps) {
   on("vaultwarden.login", (addr, mail, pw, code) => require("./vaultwarden").get().login(str(addr), str(mail), str(pw), str(code)));
   on("vaultwarden.logout", () => require("./vaultwarden").get().logout());
   on("vaultwarden.sync", () => require("./vaultwarden").get().sync());
+  on("vaultwarden.export", () => require("./vaultwarden").get().sync(true));
   on("vault.copy", (origin, user) => {
     const ok = vault.copy(str(origin), str(user));
     if (ok) ui.toast("Password copied");

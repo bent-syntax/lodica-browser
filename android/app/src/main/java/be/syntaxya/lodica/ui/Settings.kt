@@ -1788,6 +1788,7 @@ fun PasswordsScreen() {
 @Composable
 private fun VaultwardenRow(reload: () -> Unit) {
     val vw = be.syntaxya.lodica.engine.Vaultwarden
+    val ctx = LocalContext.current
     var dialog by remember { mutableStateOf(false) }
     LinkRow(if (vw.connected) "Vaultwarden: ${vw.email}" else "Connect Vaultwarden", if (vw.connected) Mist else Amber) { dialog = true }
     if (vw.status.isNotBlank() && vw.connected) Text(vw.status, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
@@ -1800,7 +1801,14 @@ private fun VaultwardenRow(reload: () -> Unit) {
             title = { Text("Vaultwarden") },
             text = { Text("Logged in as ${vw.email} on ${vw.server}. Saved logins sync both ways; the master password is never stored on this phone.", fontSize = 13.sp) },
             confirmButton = { DlgPrimary(onClick = { vw.syncNow { reload() }; dialog = false }) { Text(if (vw.busy) "Syncing…" else "Sync now") } },
-            dismissButton = { DlgSecondary(onClick = { vw.logout(); dialog = false }) { Text("Log out") } },
+            dismissButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    DlgSecondary(onClick = {
+                        vw.syncNow(pushOnly = true) { msg -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }; dialog = false
+                    }) { Text("Export to Vaultwarden") }
+                    DlgSecondary(onClick = { vw.logout(); dialog = false }) { Text("Log out") }
+                }
+            },
         )
         return
     }

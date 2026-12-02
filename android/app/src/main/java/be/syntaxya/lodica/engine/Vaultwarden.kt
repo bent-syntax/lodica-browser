@@ -273,8 +273,9 @@ object Vaultwarden {
         if (res.code !in 200..299) error("Could not save the authenticator key (${res.code})")
     }
 
-    /** Pulls the server's logins in, pushes local-only and changed ones up. [done] gets a summary or an error message. */
-    fun syncNow(done: (String) -> Unit) {
+    /** Pulls the server's logins in, pushes local-only and changed ones up. [done] gets a summary or an error message.
+     *  With [pushOnly] (the Export button) nothing is pulled: everything on this phone is sent and wins over the server's copy. */
+    fun syncNow(pushOnly: Boolean = false, done: (String) -> Unit) {
         if (!connected || busy) { done(if (busy) "Already syncing" else "Not logged in"); return }
         busy = true; status = "Syncing…"
         Thread {
@@ -301,9 +302,9 @@ object Vaultwarden {
                     val toCreate = ArrayList<SavedLogin>(); val toUpdate = ArrayList<Pair<Remote, SavedLogin>>()
                     for (r in sites) {
                         val l = mine.firstOrNull { it.origin == r.origin && it.username == r.username }
-                        if (l == null) { Vault.save(null, r.origin, null, null, r.username, r.password); pulled++ }
+                        if (l == null) { if (!pushOnly) { Vault.save(null, r.origin, null, null, r.username, r.password); pulled++ } }
                         else if (l.password != r.password) {
-                            if (dirty.contains(r.origin + "|" + r.username)) toUpdate += r to l
+                            if (pushOnly || dirty.contains(r.origin + "|" + r.username)) toUpdate += r to l
                             else { Vault.save(l.guid, r.origin, null, null, r.username, r.password); pulled++ }
                         }
                     }
@@ -314,7 +315,7 @@ object Vaultwarden {
                         val known = remote.mapNotNull { r -> r.totp?.let { parseTotp(it)?.secret } }.toSet()
                         for (r in remote) {
                             val t = r.totp?.let { parseTotp(it) } ?: continue
-                            if (mineTotp.none { normSecret(it.secret) == t.secret }) {
+                            if (!pushOnly && mineTotp.none { normSecret(it.secret) == t.secret }) {
                                 Vault.totpAdd(TotpEntry("vw:" + r.id, Uri.parse(r.origin.ifEmpty { "https://x" }).host.takeIf { r.origin.isNotEmpty() }.orEmpty(),
                                     r.name.ifBlank { r.username }.ifBlank { "Authenticator" }, t.secret, t.digits, t.period, t.algo))
                                 pulled++

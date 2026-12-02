@@ -94,6 +94,7 @@ async function openPasswords() {
         box.append(h("div", { class: "muted", text: "Vaultwarden: " + st.email + (st.status ? " · " + st.status : "") }),
           h("div", { style: "display:flex;gap:8px" },
             h("button", { class: "chip", text: "Sync now", act: async () => { const r = await inv("vaultwarden.sync"); toast(r && r.ok ? r.message : (r && r.error) || "Sync failed"); load(); } }),
+            h("button", { class: "chip", text: "Export to Vaultwarden", act: async () => { const r = await inv("vaultwarden.export"); toast(r && r.ok ? "Exported: " + r.pushed + " sent" : (r && r.error) || "Export failed"); load(); } }),
             h("button", { class: "chip", text: "Log out", act: async () => { await inv("vaultwarden.logout"); load(); } })));
       } else {
         const addr = h("input", { class: "field", placeholder: "https://vault.example.com", "aria-label": "Vaultwarden address" });
