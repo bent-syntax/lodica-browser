@@ -328,7 +328,7 @@ async function onMessage(tab, frame, m) {
       if (saved.some(x => x.user === user && x.pass === m.pass)) break; // already stored: nothing to ask
       const upd = saved.some(x => x.user === user);
       const ok = await ui.prompt({ title: `${upd ? "Update" : "Save"} password for ${h}?`, message: `Login: ${user || "(none)"}. Stored encrypted on this PC only.`, ok: upd ? "Update" : "Save", cancel: "Not now" });
-      if (ok) vault.save(m.origin, user, m.pass);
+      if (ok) { vault.save(m.origin, user, m.pass); require("./vaultwarden").get().changed(); }
       break;
     }
     case "signed": {
@@ -336,7 +336,7 @@ async function onMessage(tab, frame, m) {
       if (!s || !m.pass || tab.private || !web(m.origin)) break;
       const key = m.origin + "\n" + m.pass;
       if (key === s.saved) break;
-      vault.save(m.origin, s.alias.address, m.pass);
+      vault.save(m.origin, s.alias.address, m.pass); require("./vaultwarden").get().changed();
       s.saved = key;
       ui.toast("Login saved for " + hostOf(m.origin));
       break;

@@ -131,6 +131,17 @@ function pairedList() {
 }
 
 /** Lines look like `adb-ABC-xyz  _adb-tls-connect._tcp  192.168.1.5:37123`. */
+/** `adb mdns services` -> [{ name, address }] for phones waiting to be paired by QR code. */
+function parseMdnsPairing(text) {
+  const out = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const m = /^\s*(\S+)\s+_adb-tls-pairing\._tcp\.?\s+(\d{1,3}(?:\.\d{1,3}){3}:\d{1,5})/.exec(line);
+    const address = m && cleanAddress(m[2]);
+    if (address) out.push({ name: m[1], address });
+  }
+  return out;
+}
+
 function parseMdns(text) {
   const out = [];
   for (const line of String(text || "").split(/\r?\n/)) {
@@ -228,6 +239,31 @@ function create(runner = defaultRunner, toJpeg = null, delay = (ms) => new Promi
         return { ok: true, serial: found.serial, model: found.model, output: out.trim().slice(0, 300) };
       } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
     },
+    /**
+     * Pair by QR code: the computer invents a service name and password and shows them as an ADB QR code. The phone (Wireless
+     * debugging > Pair device with QR code) scans it and announces a pairing service with that name over mDNS, which is found here.
+     */
+    newQrPairing() {
+      const name = "lodica-" + require("crypto").randomBytes(4).toString("hex");
+      const pass = require("crypto").randomBytes(8).toString("hex");
+      return { name, pass, payload: `WIFI:T:ADB;S:${name};P:${pass};;` };
+    },
+    async waitQrPair(name, pass, timeoutMs = 120000) {
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        const svc = parseMdnsPairing((await run(["mdns", "services"]).catch(() => Buffer.from(""))).toString("utf8")).find((x) => x.name === name);
+        if (svc) {
+          const out = (await run(["pair", svc.address, pass])).toString("utf8");
+          if (!/successfully paired|already paired/i.test(out)) return { ok: false, error: out.trim().slice(0, 300) || "Pairing failed" };
+          const guid = (/guid=([A-Za-z0-9_-]+)/i.exec(out) || [])[1] || "";
+          const found = await discoverSerial(svc.address.split(":")[0], guid, "");
+          if (!found) return { ok: false, paired: true, error: "Paired, but the phone did not connect. Turn Wireless debugging off and on, then press Pair by QR again." };
+          return { ok: true, serial: found.serial, model: found.model };
+        }
+        await delay(1000);
+      }
+      return { ok: false, error: "The phone did not scan the code in time" };
+    },
     /** Reconnect remembered wireless phones. Best effort: a phone that is asleep simply fails this round. */
     async autoConnect() {
       const out = [];
@@ -266,7 +302,7 @@ function create(runner = defaultRunner, toJpeg = null, delay = (ms) => new Promi
 }
 
 module.exports = {
-  create, parseDevices, parseMdns, cleanAddress, cleanSerial, cleanPairCode, isWirelessSerial, escapeText, inputArgs, KEY,
+  create, parseDevices, parseMdns, parseMdnsPairing, cleanAddress, cleanSerial, cleanPairCode, isWirelessSerial, escapeText, inputArgs, KEY,
   pairSerial, serialFor, rememberPaired, forgetPaired, pairedList,
   devices: () => create().devices(),
 };

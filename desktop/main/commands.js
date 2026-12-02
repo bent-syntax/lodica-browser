@@ -1,4 +1,6 @@
 // Renderer commands (see IPC.md), registered on the ui dispatcher.
+let hotspotSingleton = null;
+const hotspot = () => hotspotSingleton || (hotspotSingleton = require("./hotspot").create());
 const keys = require("./keys");
 const sysTheme = require("./sysaccent");
 const music = require("./music");
@@ -567,6 +569,11 @@ function init(deps) {
   on("adb.connect", (address) => require("./screen").adbConnect(str(address)));
   on("adb.pair", (serial) => require("./screen").adbPair(str(serial)));
   on("adb.pairWireless", (address, code, connectionAddress) => require("./screen").adbPairWireless(str(address), str(code), str(connectionAddress)));
+  on("adb.qrStart", () => require("./screen").adbQrStart());
+  on("adb.qrWait", () => require("./screen").adbQrWait());
+  on("hotspot.start", () => hotspot().start());
+  on("hotspot.stop", () => hotspot().stop());
+  on("hotspot.state", () => ({ supported: hotspot().supported, current: hotspot().current }));
   on("adb.select", (serial) => require("./screen").adbSelect(str(serial)));
   on("adb.forget", (serial) => require("./screen").adbForget(str(serial)));
   on("music.play", (input) => music.play(str(input)));
@@ -608,7 +615,11 @@ function init(deps) {
   on("vault.unlock", pin => vault.unlock(str(pin)));
   on("vault.unlockLink", () => pctabs.unlockVault());
   on("vault.list", () => vault.list());
-  on("vault.delete", (origin, user) => vault.delete(str(origin), str(user)));
+  on("vault.delete", (origin, user) => { const ok = vault.delete(str(origin), str(user)); if (ok) require("./vaultwarden").get().forget(str(origin), str(user)); return ok; });
+  on("vaultwarden.state", () => require("./vaultwarden").get().state());
+  on("vaultwarden.login", (addr, mail, pw, code) => require("./vaultwarden").get().login(str(addr), str(mail), str(pw), str(code)));
+  on("vaultwarden.logout", () => require("./vaultwarden").get().logout());
+  on("vaultwarden.sync", () => require("./vaultwarden").get().sync());
   on("vault.copy", (origin, user) => {
     const ok = vault.copy(str(origin), str(user));
     if (ok) ui.toast("Password copied");

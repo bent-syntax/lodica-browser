@@ -1,0 +1,176 @@
+"use strict";
+// Vaultwarden (Bitwarden-compatible) password sync, same design as the Android app: the master password only derives keys while
+// logging in; the server address, email, refresh token and vault key stay in the encrypted secret store. Logins sync both ways with
+// the local vault, the newer copy wins. Argon2id accounts are not supported (switch the account's KDF to PBKDF2 in the web vault).
+const crypto = require("crypto");
+const store = require("./store");
+
+const b64 = (b) => Buffer.from(b).toString("base64");
+const hmac = (key, ...parts) => { const h = crypto.createHmac("sha256", key); parts.forEach((p) => h.update(p)); return h.digest(); };
+const stretch = (master) => ({ enc: hmac(master, "enc", Buffer.from([1])), mac: hmac(master, "mac", Buffer.from([1])) });
+const keysOf = (buf) => ({ enc: buf.subarray(0, 32), mac: buf.subarray(32, 64) });
+
+function decrypt(s, k) {
+  if (!s || typeof s !== "string" || !s.startsWith("2.")) return null;
+  const p = s.slice(2).split("|");
+  if (p.length !== 3) return null;
+  const [iv, ct, mac] = p.map((x) => Buffer.from(x, "base64"));
+  if (!crypto.timingSafeEqual(hmac(k.mac, iv, ct), mac.length === 32 ? mac : Buffer.alloc(32))) return null;
+  const d = crypto.createDecipheriv("aes-256-cbc", k.enc, iv);
+  return Buffer.concat([d.update(ct), d.final()]);
+}
+const decryptText = (s, k) => { try { const b = decrypt(s, k); return b ? b.toString("utf8") : null; } catch { return null; } };
+function encrypt(text, k) {
+  const iv = crypto.randomBytes(16);
+  const c = crypto.createCipheriv("aes-256-cbc", k.enc, iv);
+  const ct = Buffer.concat([c.update(Buffer.from(String(text))), c.final()]);
+  return "2." + [iv, ct, hmac(k.mac, iv, ct)].map(b64).join("|");
+}
+
+function originOf(uri) {
+  try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(uri) ? uri : "https://" + uri); return u.origin === "null" ? null : u.origin; } catch { return null; }
+}
+const baseOf = (a) => { let s = String(a || "").trim().replace(/\/+$/, ""); if (s && !s.includes("://")) s = "https://" + s; return s; };
+
+function create(vault, fetchFn = (...a) => fetch(...a)) {
+  let server = "", email = "", busy = false, status = "", timer = null;
+  const load = () => {
+    server = store.loadSecret("vwserver", "") || ""; email = store.loadSecret("vwemail", "") || "";
+  };
+  const connected = () => !!(server && store.loadSecret("vwrefresh", "") && store.loadSecret("vwkey", ""));
+  const deviceId = () => { let d = store.loadSecret("vwdevice", ""); if (!d) { d = crypto.randomUUID(); store.saveSecret("vwdevice", d); } return d; };
+  load();
+
+  async function call(method, url, { body, form, bearer, headers } = {}) {
+    const h = { Accept: "application/json", ...(headers || {}) };
+    if (bearer) h.Authorization = "Bearer " + bearer;
+    let data;
+    if (form) { h["Content-Type"] = "application/x-www-form-urlencoded"; data = new URLSearchParams(form).toString(); }
+    else if (body !== undefined) { h["Content-Type"] = "application/json"; data = JSON.stringify(body); }
+    const r = await fetchFn(url, { method, headers: h, body: data });
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch { /* not json */ }
+    return { code: r.status, json, text };
+  }
+
+  async function login(addr, mail, password, code) {
+    const srv = baseOf(addr), em = String(mail || "").trim().toLowerCase();
+    if (!srv || !em || !password) return { ok: false, error: "Enter the server, email and master password" };
+    try {
+      const pre = await call("POST", srv + "/identity/accounts/prelogin", { body: { email: em } });
+      if (pre.code !== 200 || !pre.json) return { ok: false, error: "Could not reach " + srv + " (" + pre.code + ")" };
+      const kdf = pre.json.kdf ?? pre.json.Kdf ?? 0;
+      if (kdf !== 0) return { ok: false, error: "This account uses Argon2. In the web vault, Settings > Security > Keys, switch the KDF to PBKDF2 first." };
+      const iters = pre.json.kdfIterations ?? pre.json.KdfIterations ?? 600000;
+      const master = crypto.pbkdf2Sync(password, em, iters, 32, "sha256");
+      const hash = crypto.pbkdf2Sync(master, password, 1, 32, "sha256").toString("base64");
+      const form = { grant_type: "password", username: em, password: hash, scope: "api offline_access", client_id: "web", deviceType: "9", deviceName: "Lodica", deviceIdentifier: deviceId() };
+      if (code && String(code).trim()) Object.assign(form, { twoFactorToken: String(code).trim(), twoFactorProvider: "0", twoFactorRemember: "0" });
+      const tok = await call("POST", srv + "/identity/connect/token", { form, headers: { "Auth-Email": Buffer.from(em).toString("base64url") } });
+      if (tok.code !== 200 || !tok.json) {
+        const j = tok.json || {};
+        if (j.TwoFactorProviders || j.TwoFactorProviders2) return { ok: false, error: "Enter your two-step login code and try again" };
+        const d = j.error_description;
+        return { ok: false, error: d && d !== "invalid_username_or_password" ? d : "Wrong email or master password" };
+      }
+      const userKey = decrypt(tok.json.Key || tok.json.key, stretch(master));
+      if (!userKey || userKey.length !== 64) return { ok: false, error: "Could not unlock the vault key" };
+      store.saveSecret("vwserver", srv); store.saveSecret("vwemail", em);
+      store.saveSecret("vwrefresh", tok.json.refresh_token); store.saveSecret("vwkey", userKey.toString("base64"));
+      load(); status = "Logged in";
+      sync().catch(() => {});
+      return { ok: true };
+    } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
+  }
+
+  function logout() {
+    for (const k of ["vwserver", "vwemail", "vwrefresh", "vwkey"]) store.saveSecret(k, "");
+    server = email = status = "";
+    return true;
+  }
+
+  async function token() {
+    const r = await call("POST", server + "/identity/connect/token", { form: { grant_type: "refresh_token", client_id: "web", refresh_token: store.loadSecret("vwrefresh", "") } });
+    if (r.code !== 200 || !r.json) throw new Error("Session expired. Log in to Vaultwarden again");
+    if (r.json.refresh_token) store.saveSecret("vwrefresh", r.json.refresh_token);
+    return r.json.access_token;
+  }
+
+  async function fetchAll(tok, uk) {
+    const r = await call("GET", server + "/api/sync?excludeDomains=true", { bearer: tok });
+    if (r.code !== 200 || !r.json) throw new Error("Sync failed (" + r.code + ")");
+    const out = [];
+    for (const c of r.json.ciphers || r.json.Ciphers || []) {
+      if ((c.type ?? c.Type) !== 1 || c.deletedDate) continue;
+      let k = uk;
+      if (c.key) { const kb = decrypt(c.key, uk); if (kb && kb.length === 64) k = keysOf(kb); }
+      const l = c.login; if (!l || !l.uris || !l.uris.length) continue;
+      const uri = decryptText(l.uris[0].uri, k); const origin = uri && originOf(uri);
+      if (!origin) continue;
+      out.push({ id: c.id, origin, user: decryptText(l.username, k) || "", pass: decryptText(l.password, k) || "", at: Date.parse(c.revisionDate) || 0, raw: c, keys: k });
+    }
+    return out;
+  }
+
+  async function sync() {
+    if (!connected()) return { ok: false, error: "Not logged in" };
+    if (busy) return { ok: false, error: "Already syncing" };
+    busy = true; status = "Syncing…";
+    try {
+      const tok = await token();
+      const uk = keysOf(Buffer.from(store.loadSecret("vwkey", ""), "base64"));
+      const remote = await fetchAll(tok, uk);
+      const local = vault.exportAll();
+      let pulled = 0, pushed = 0;
+      for (const r of remote) {
+        const l = local.find((x) => x.origin === r.origin && (x.user || "") === r.user);
+        if (!l) { vault.save(r.origin, r.user, r.pass); pulled++; continue; }
+        if (l.pass === r.pass) continue;
+        if (r.at > (l.saved || 0)) { vault.save(r.origin, r.user, r.pass); pulled++; continue; }
+        const c = JSON.parse(JSON.stringify(r.raw));
+        c.login.username = encrypt(l.user || "", r.keys); c.login.password = encrypt(l.pass, r.keys);
+        const u = await call("PUT", server + "/api/ciphers/" + r.id, { body: c, bearer: tok });
+        if (u.code < 200 || u.code > 299) throw new Error("Could not update " + r.origin + " (" + u.code + ")");
+        pushed++;
+      }
+      for (const l of local) {
+        if (!l.pass || remote.some((r) => r.origin === l.origin && r.user === (l.user || ""))) continue;
+        const host = new URL(l.origin).hostname;
+        const body = { type: 1, name: encrypt(host, uk), favorite: false, login: { username: encrypt(l.user || "", uk), password: encrypt(l.pass, uk), uris: [{ uri: encrypt(l.origin, uk), match: null }] } };
+        const c = await call("POST", server + "/api/ciphers", { body, bearer: tok });
+        if (c.code < 200 || c.code > 299) throw new Error("Could not save " + host + " (" + c.code + ")");
+        pushed++;
+      }
+      status = "Synced: " + pulled + " from the server, " + pushed + " sent";
+      return { ok: true, pulled, pushed, message: status };
+    } catch (e) { status = String(e && e.message || e).slice(0, 300); return { ok: false, error: status }; }
+    finally { busy = false; }
+  }
+
+  /** A login was saved on this computer: sync shortly after (debounced). */
+  function changed() {
+    if (!connected()) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { sync().catch(() => {}); }, 3000);
+    if (timer.unref) timer.unref();
+  }
+
+  /** A login was deleted here: remove it on the server too so the next sync does not bring it back. */
+  async function forget(origin, user) {
+    if (!connected()) return false;
+    try {
+      const tok = await token();
+      const uk = keysOf(Buffer.from(store.loadSecret("vwkey", ""), "base64"));
+      for (const r of await fetchAll(tok, uk)) if (r.origin === origin && r.user === (user || "")) await call("PUT", server + "/api/ciphers/" + r.id + "/delete", { body: {}, bearer: tok });
+      return true;
+    } catch { return false; }
+  }
+
+  return { login, logout, sync, changed, forget, state: () => ({ connected: connected(), server, email, status, busy }), _crypto: { encrypt, decrypt, stretch } };
+}
+
+let shared = null;
+/** The app-wide instance, tied to the real vault. */
+const get = () => shared || (shared = create(require("./vault")));
+
+module.exports = { create, originOf, get };

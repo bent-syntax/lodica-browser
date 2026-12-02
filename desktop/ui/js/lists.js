@@ -86,9 +86,31 @@ async function openPasswords() {
   }
   return sheet({ title: "Passwords", key: "passwords", tall: true }, (b, L) => {
     setTimeout(() => L.close(), 30000); // vault relocks after 30 s
+    // Vaultwarden: log in once, then saved logins sync both ways with your own server.
+    const vwRow = async () => {
+      const st = (await inv("vaultwarden.state")) || {};
+      const box = h("div", { class: "vw-box", style: "display:flex;flex-direction:column;gap:8px;padding:8px 16px" });
+      if (st.connected) {
+        box.append(h("div", { class: "muted", text: "Vaultwarden: " + st.email + (st.status ? " · " + st.status : "") }),
+          h("div", { style: "display:flex;gap:8px" },
+            h("button", { class: "chip", text: "Sync now", act: async () => { const r = await inv("vaultwarden.sync"); toast(r && r.ok ? r.message : (r && r.error) || "Sync failed"); load(); } }),
+            h("button", { class: "chip", text: "Log out", act: async () => { await inv("vaultwarden.logout"); load(); } })));
+      } else {
+        const addr = h("input", { class: "field", placeholder: "https://vault.example.com", "aria-label": "Vaultwarden address" });
+        const mail = h("input", { class: "field", placeholder: "Email", "aria-label": "Vaultwarden email" });
+        const pw = h("input", { class: "field", type: "password", placeholder: "Master password", "aria-label": "Master password" });
+        const code = h("input", { class: "field", placeholder: "Two-step code (if you use one)", "aria-label": "Two-step code" });
+        const msg = h("div", { class: "muted" });
+        const go = async () => { msg.textContent = "Logging in…"; const r = await inv("vaultwarden.login", addr.value, mail.value, pw.value, code.value); if (r && r.ok) { toast("Vaultwarden connected"); load(); } else msg.textContent = (r && r.error) || "Could not log in"; };
+        pw.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+        box.append(h("div", { class: "muted", text: "Connect your own Vaultwarden or Bitwarden server. The master password is never stored." }), addr, mail, pw, code, msg, h("button", { class: "chip", text: "Connect Vaultwarden", act: go }));
+      }
+      return box;
+    };
     const load = async () => {
       const rows = (await inv("vault.list")) || [];
       clear(b);
+      b.append(await vwRow());
       const foot = () => { if (typeof openAuthenticator === "function") b.append(h("button", { class: "row totp-foot", act: () => openAuthenticator() }, ico("key"),
         h("div", { class: "main" }, h("div", { class: "t1", text: "Authenticator codes" }), h("div", { class: "t2", text: "One-time codes for sites with two-step sign-in" })), ico("chevron", "chev"))); };
       if (!rows.length) { b.append(h("div", { class: "empty", text: "No saved passwords" })); foot(); return; }

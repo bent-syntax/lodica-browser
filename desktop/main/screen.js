@@ -156,6 +156,18 @@ async function adbPairWireless(address, code, connectionAddress) {
   }
   return r;
 }
+let qrPairing = null;
+function adbQrStart() { qrPairing = runner().newQrPairing(); return { ok: true, payload: qrPairing.payload }; }
+async function adbQrWait() {
+  const q = qrPairing;
+  if (!q) return { ok: false, error: "Press Pair by QR first" };
+  if (!getTarget()) await devices.refresh();
+  if (!getTarget()) return { ok: false, error: "Link a phone first" };
+  const r = await runner().waitQrPair(q.name, q.pass);
+  if (qrPairing === q) qrPairing = null;
+  if (r && r.ok) { adb.pairSerial(getTarget(), r.serial); adb.rememberPaired(r.serial, r.model); size = null; }
+  return r;
+}
 async function adbSelect(serial) {
   const s = adb.cleanSerial(serial);
   if (s && !getTarget()) await devices.refresh();
@@ -169,5 +181,5 @@ function adbForget(serial) { return adb.forgetPaired(serial); }
 
 module.exports = {
   frame, stop, input, text, start, target: getTarget, setTarget,
-  adbDevices, adbConnect, adbPair, adbPairWireless, adbSelect, adbForget,
+  adbDevices, adbConnect, adbPair, adbPairWireless, adbQrStart, adbQrWait, adbSelect, adbForget,
 };

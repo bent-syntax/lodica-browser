@@ -187,6 +187,31 @@ function openPhoneScreen() {
         L.status.textContent = "Live from your phone";
       }
     })();
+    // Scan to connect: step 1 hosts the computer's own Wi-Fi (for networks that isolate devices, like school Wi-Fi), step 2 pairs by QR.
+    L.qrBox = h("div", { class: "remote-qr" });
+    const showQr = async (payload, caption) => {
+      const img = await inv("qr", payload).catch(() => null);
+      L.qrBox.textContent = "";
+      L.qrBox.append(img ? h("img", { src: img, alt: "QR code", style: "width:200px;height:200px;border-radius:8px;background:#fff" }) : h("span", { class: "muted", text: "Could not draw the QR code" }), h("div", { class: "muted adb-hint", text: caption }));
+    };
+    const hostWifi = async () => {
+      L.qrBox.textContent = "Starting Wi-Fi…";
+      const r = await inv("hotspot.start");
+      if (!r || !r.ok) { L.qrBox.textContent = (r && r.error) || "Could not host Wi-Fi"; return; }
+      await showQr(r.payload, "Scan with the phone camera to join " + r.ssid + ". Then press Pair by QR.");
+    };
+    const pairByQr = async () => {
+      const r = await inv("adb.qrStart");
+      if (!r || !r.ok) { L.qrBox.textContent = "Could not make a code"; return; }
+      await showQr(r.payload, "On the phone: Developer options → Wireless debugging → Pair device with QR code, then scan this.");
+      const res = await inv("adb.qrWait");
+      L.qrBox.textContent = res && res.ok ? "Paired" : (res && res.error) || "Could not pair";
+      if (res && res.ok) { toast("Paired. Select this phone any time."); refreshAdb && refreshAdb(); }
+    };
+    L.qrRow = h("div", { class: "remote-adb-connect" },
+      h("button", { class: "chip", text: "Host Wi-Fi", act: hostWifi }),
+      h("button", { class: "chip", text: "Pair by QR", act: pairByQr }),
+      h("button", { class: "chip", text: "Stop Wi-Fi", act: async () => { await inv("hotspot.stop"); L.qrBox.textContent = ""; } }));
     return h("div", { class: "spage" },
       h("div", { class: "sp-main", style: "display:flex;flex-direction:column;height:100%" },
         h("div", { class: "sp-head" }, h("h2", { text: "Phone screen" }),
@@ -196,6 +221,7 @@ function openPhoneScreen() {
         h("div", { class: "remote-targets-wrap" }, h("span", { class: "muted", text: "Control phone:" }), L.picker),
         h("div", { class: "remote-adb-wrap" }, h("span", { class: "muted", text: "ADB:" }), L.adb,
           h("div", { class: "muted adb-hint", text: "On the phone: Developer options → Wireless debugging → Pair device using pairing code. Pair once; it reconnects itself after that." }),
+          L.qrRow, L.qrBox,
           h("div", { class: "remote-adb-connect" }, L.adbAddress, L.adbCode, h("button", { class: "chip", text: "Pair", act: adbPairWireless })),
           h("div", { class: "remote-adb-connect" }, L.adbConnectAddress, h("button", { class: "chip", text: "Connect", act: adbConnect }))),
         h("div", { class: "phone-keys" }, key("back", "Back", "Phone back button"), key("home", "Home", "Phone home button"), key("recents", "Recent apps", "Phone recent apps"), key("notifications", "Notifications", "Pull down the notifications")),
