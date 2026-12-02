@@ -351,18 +351,20 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                             } else acc += dx
                             if (scrubbing) {
                                 ch.consume()
-                                val len = cur.text.length
-                                val charW = ((layout?.size?.width ?: 0).toFloat() / len.coerceAtLeast(1)).coerceAtLeast(6f)
-                                val at = (base + (acc / charW).toInt()).coerceIn(0, len)
-                                if (at != cur.selection.end || !cur.selection.collapsed) curOnQuery(cur.copy(selection = TextRange(at)))
-                                // Near an edge the pan continues on its own; sliding back inside stops it.
-                                edge = when {
+                                val inEdge = when {
                                     ch.position.x < edgePx -> -1
                                     ch.position.x > size.width - edgePx -> 1
                                     else -> 0
                                 }
-                                // Edge panning moves the caret itself, so rebase the finger offset onto it.
-                                if (edge != 0) { base = cur.selection.end; acc = 0f }
+                                // In an edge zone only the pan loop moves the caret; the finger must not pull it back (that was the letter flicker).
+                                // Whenever the zone changes the finger offset is rebased onto the caret, so leaving it causes no jump either.
+                                if (inEdge != edge) { edge = inEdge; base = cur.selection.end; acc = 0f }
+                                if (inEdge == 0) {
+                                    val len = cur.text.length
+                                    val charW = ((layout?.size?.width ?: 0).toFloat() / len.coerceAtLeast(1)).coerceAtLeast(6f)
+                                    val at = (base + (acc / charW).toInt()).coerceIn(0, len)
+                                    if (at != cur.selection.end || !cur.selection.collapsed) curOnQuery(cur.copy(selection = TextRange(at)))
+                                } else { base = cur.selection.end; acc = 0f }
                             }
                         }
                         edge = 0

@@ -1,7 +1,7 @@
 'use strict';
 const { cleanArt } = require('./faceart');
 // Same-server chat. Every client of a server holds the same token, so the server has one shared room.
-// Messages live in memory only (last 200, 24 h) and are delivered in real time by long polling:
+// Messages live in memory only (last 2000, 30 days) and are delivered in real time by long polling:
 //   GET  /api/chat?after=<id>&wait=<seconds>&room=<room>  -> { messages: [{id,name,text,at,room}], last }
 //   POST /api/chat  { name, text, room }                  -> the stored message
 //   GET  /api/chat/users?name=<me>                        -> {users: [{name, at}]}; a name given counts as presence
@@ -17,8 +17,8 @@ const chatfile = require('./chatfile');
 const fs = require('fs');
 const path = require('path');
 const { cfg } = require('./config');
-const MAX_LOG = 200;
-const TTL = 24 * 3600e3;
+const MAX_LOG = 2000;
+const TTL = 30 * 24 * 3600e3;
 const WAIT_MAX = 25;
 const MAX_WAITERS = 200;
 const NAME_MAX = 32;
@@ -222,8 +222,9 @@ function claim(req, res, url, h) {
   const key = name.replace(/\s+/g, '_').toLowerCase();
   const held = claims.get(key);
   if (held && held.id !== id) return h.sendJson(req, res, 409, { ok: false, error: 'name taken' });
-  for (const [k, c] of claims) if (c.id === id && k !== key) claims.delete(k); // one name per device
-  claims.set(key, { id, at: now });
+  // One name per device: the old name leaves the claims and the user list, so renamed devices do not linger as ghosts.
+  for (const [k, c] of claims) if (c.id === id && k !== key) { claims.delete(k); if (c.name) forget(c.name); }
+  claims.set(key, { id, at: now, name });
   if (claims.size > 2000) claims.delete(claims.keys().next().value);
   touch(name);
   h.sendJson(req, res, 200, { ok: true, name });

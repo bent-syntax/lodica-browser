@@ -23,7 +23,7 @@ data class RoomMsg(
 
 /**
  * Same-server chat: everyone linked to the same server shares one room, kept in the relay's memory
- * (last 200 messages, 24 h, not end-to-end encrypted). New messages arrive by long polling, so they
+ * (last 2000 messages, 30 days, not end-to-end encrypted). New messages arrive by long polling, so they
  * show up within a moment while the chat screen is open.
  */
 private fun RoomMsg.withFile(f: JSONObject?) =

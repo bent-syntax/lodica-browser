@@ -335,7 +335,7 @@ function roomRender() {
   const add = h("button", { class: "btn", text: "+", title: "New private chat or group" });
   add.addEventListener("click", roomNew);
   L.tabs.append(add);
-  L.note.textContent = ROOM.state.error || (ROOM.state.room ? "Anyone who knows this chat name can read it. Messages are not end-to-end encrypted and are kept 24 hours." : null) || "Everyone linked to this server is in this room. Messages are not end-to-end encrypted and are kept 24 hours.";
+  L.note.textContent = ROOM.state.error || (ROOM.state.room ? "Anyone who knows this chat name can read it. Messages are not end-to-end encrypted and are kept 30 days." : null) || "Everyone linked to this server is in this room. Messages are not end-to-end encrypted and are kept 30 days.";
   const people = (ROOM.state.online || []).filter((u) => u.name && u.online && u.name !== ROOM.state.name);
   const wsig = JSON.stringify([people, ROOM.state.face, ROOM.state.art, L.peek]);
   if (L.wsig !== wsig) {

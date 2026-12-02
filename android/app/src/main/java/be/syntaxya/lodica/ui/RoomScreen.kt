@@ -180,9 +180,9 @@ fun RoomScreen() {
         }
         Text(
             Room.error ?: when {
-                Room.room.isEmpty() -> "Everyone linked to this server is in this room. Messages are not end-to-end encrypted and are kept 24 hours."
-                Room.room.startsWith("grp:") -> "Group chat. Anyone who adds a group with this exact name sees these messages. Not encrypted, kept 24 hours."
-                else -> "Private chat with ${Room.label(ctx, Room.room)}, matched by device name. Not encrypted, kept 24 hours."
+                Room.room.isEmpty() -> "Everyone linked to this server is in this room. Messages are not end-to-end encrypted and are kept 30 days."
+                Room.room.startsWith("grp:") -> "Group chat. Anyone who adds a group with this exact name sees these messages. Not encrypted, kept 30 days."
+                else -> "Private chat with ${Room.label(ctx, Room.room)}, matched by device name. Not encrypted, kept 30 days."
             },
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )

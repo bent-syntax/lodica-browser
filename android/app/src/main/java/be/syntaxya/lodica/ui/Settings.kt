@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -154,29 +155,35 @@ fun SettingsScreen() {
     var codeText by remember { mutableStateOf("") }
     var tab by Ui::settingsTab
     var find by rememberSaveable { mutableStateOf("") }
+    // The query of the search a result was opened from: going back returns to those results instead of the plain list.
+    var lastFind by rememberSaveable { mutableStateOf("") }
+    // An empty but focused search field lists every setting; the grouped home only shows while the field is idle.
+    var searchFocused by remember { mutableStateOf(false) }
+    val finding = find.isNotBlank() || searchFocused
+    val backToResults = { tab = -1; if (lastFind.isNotBlank()) { find = lastFind; lastFind = "" } }
     val scroll = Ui.settingsPageScroll
     val homeScroll = Ui.settingsHomeScroll
-    LaunchedEffect(tab) { if (tab < 0) Ui.settingsTarget = null; if (Ui.settingsTarget == null) scroll.scrollTo(0) }
+    LaunchedEffect(tab) { if (tab >= 0) searchFocused = false; if (tab < 0) Ui.settingsTarget = null; if (Ui.settingsTarget == null) scroll.scrollTo(0) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        androidx.activity.compose.BackHandler(enabled = Ui.screen == Screen.Settings && (tab >= 0 || find.isNotBlank())) { if (find.isNotBlank()) find = "" else tab = -1 }
-        if (tab >= 0 && find.isBlank()) TopBar(SettingsTabs[tab]) { tab = -1 }
+        androidx.activity.compose.BackHandler(enabled = Ui.screen == Screen.Settings && (tab >= 0 || finding)) { if (tab >= 0) backToResults() else { find = ""; searchFocused = false } }
+        if (tab >= 0 && !finding) TopBar(SettingsTabs[tab]) { backToResults() }
         else {
-            TopBar(if (find.isBlank()) "" else "Find") { if (find.isNotBlank()) find = "" else Ui.screen = Screen.Browser }
-            if (find.isBlank()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+            TopBar(if (!finding) "" else "Find") { if (finding) { find = ""; searchFocused = false } else Ui.screen = Screen.Browser }
+            if (!finding) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
                 Kite(26.dp, tail = false)
                 Spacer(Modifier.width(10.dp))
                 Text("Settings", color = Mist, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             }
-            FilterField(find, "Find a setting") { find = it }
+            FilterField(find, "Find a setting", onFocus = { searchFocused = it }) { find = it }
         }
-        if (find.isNotBlank()) {
+        if (finding) {
             val words = find.trim().lowercase().split(" ").filter { it.isNotEmpty() }
             val hits = SettingsIndex.filter { e -> words.all { w -> e.text.contains(w) } }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 if (hits.isEmpty()) Text("No setting matches", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(20.dp))
                 hits.forEach { e ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { Ui.settingsTarget = e.title; tab = e.tab; find = "" }.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { Ui.settingsTarget = e.title; lastFind = find; searchFocused = false; tab = e.tab; find = "" }.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
                         Text(e.title, color = Mist, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(SettingsTabs[e.tab], color = Muted, fontSize = 13.sp)
                     }
@@ -282,17 +289,7 @@ fun SettingsScreen() {
                     Section("Theme")
                     ThemePicker()
                     Section("Page colours")
-            Text(
-                "Dark mode", color = Muted, fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            )
-            Text(
-                "Sites with their own dark mode switch to it. Forced also darkens sites that have none.", color = Muted, fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DarkMode.entries.forEach { m -> Chip(m.label, Prefs.darkMode == m) { Prefs.updateDarkMode(m) } }
-            }
+            DarkModeCard()
             Spacer(Modifier.height(8.dp))
             SwitchRow("Fit desktop sites to the phone", "Reflow pages built for desktop so they fit the screen and work like a mobile site. Use Desktop site in the tab menu to see the original", Prefs.mobileFit) { Prefs.updateMobileFit(it) }
             SwitchRow("Match Google to the theme", "Colour Google Search with the Lodica theme", Prefs.googleTheme) { Prefs.updateGoogleTheme(it) }
@@ -1526,6 +1523,45 @@ internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Page dark mode as one card: three equal segments, each with a tiny preview of what the pages will look like. */
+@Composable
+private fun DarkModeCard() {
+    val card = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(card).background(GraphiteRaised).border(1.dp, GraphiteHigh, card).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Dark mode", color = Mist, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("Sites with their own dark mode switch to it. Forced also darkens sites that have none.", color = Muted, fontSize = 12.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DarkMode.entries.forEach { m ->
+                val on = Prefs.darkMode == m
+                val seg = RoundedCornerShape(8.dp)
+                Column(
+                    Modifier.weight(1f).clip(seg)
+                        .background(if (on) Amber.copy(alpha = 0.12f) else Graphite)
+                        .border(if (on) 1.5.dp else 1.dp, if (on) Amber else GraphiteHigh, seg)
+                        .clickable { Prefs.updateDarkMode(m) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val light = Color(0xFFECECEA); val dark = Color(0xFF17181B)
+                    Row(Modifier.size(width = 36.dp, height = 24.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, GraphiteHigh, RoundedCornerShape(6.dp))) {
+                        when (m) {
+                            DarkMode.LIGHT -> Box(Modifier.weight(1f).fillMaxHeight().background(light))
+                            DarkMode.FORCED -> Box(Modifier.weight(1f).fillMaxHeight().background(dark))
+                            else -> { Box(Modifier.weight(1f).fillMaxHeight().background(light)); Box(Modifier.weight(1f).fillMaxHeight().background(dark)) }
+                        }
+                    }
+                    Text(m.label, color = if (on) Amber else Mist, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun LinkRow(title: String, color: androidx.compose.ui.graphics.Color = Mist, onClick: () -> Unit) {
     Row(
@@ -1585,10 +1621,10 @@ internal fun InfoRow(title: String, value: String) {
 }
 
 @Composable
-private fun FilterField(value: String, hint: String, onChange: (String) -> Unit) {
+private fun FilterField(value: String, hint: String, onFocus: (Boolean) -> Unit = {}, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange,
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).onFocusChanged { onFocus(it.isFocused) },
         placeholder = { Text(hint, color = Muted) },
         leadingIcon = { Icon(LodicaIcons.Search, null, tint = Muted) },
         trailingIcon = {

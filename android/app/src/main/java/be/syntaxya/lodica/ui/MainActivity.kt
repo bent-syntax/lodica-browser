@@ -192,6 +192,14 @@ class MainActivity : HostActivity() {
             Ui.screen = Screen.Settings
             return
         }
+        // A PDF from the file manager: copy it into the cache (Gecko cannot read document-provider URIs) and open the copy.
+        if (i.action == Intent.ACTION_VIEW && (i.data?.scheme == "content" || i.data?.scheme == "file")) {
+            val local = copyViewedFile(i.data!!) ?: run { android.widget.Toast.makeText(this, "Could not open that file", android.widget.Toast.LENGTH_SHORT).show(); return }
+            Ui.screen = Screen.Browser; Ui.menuOpen = false
+            val cur = TabManager.current
+            if (cur != null && cur.url == TabManager.HOME && !cur.private) TabManager.load(local, cur) else TabManager.open(local)
+            return
+        }
         val target = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
             Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.let(Prefs::resolve)
@@ -212,6 +220,16 @@ class MainActivity : HostActivity() {
             if (blank) TabManager.close(cur!!)
         }
     }
+
+    private fun copyViewedFile(u: android.net.Uri): String? = runCatching {
+        val name = (contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: u.lastPathSegment ?: "document.pdf")
+            .replace(Regex("[/\\\\]"), "_").let { if (it.contains('.')) it else "$it.pdf" }
+        val dir = java.io.File(cacheDir, "docs").apply { deleteRecursively(); mkdirs() }
+        val f = java.io.File(dir, name)
+        contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+        "file://" + f.absolutePath.split("/").joinToString("/") { android.net.Uri.encode(it) }
+    }.getOrNull()
 
     override fun onStart() {
         super.onStart()
