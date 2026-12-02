@@ -1,3 +1,10 @@
+## 1.22.13
+
+- Vaultwarden: errors show the server's full reply, and you can export a Bitwarden file.
+- Server chat: groups can have a password, be invite only, or both. Locked groups are hidden from everyone else. Needs the relay update.
+- Spotify: the web player now runs without the ad blocker, which may have cut its audio after a few seconds.
+- Lyrics: they follow the player's own clock and no longer wait on a stalled page.
+
 ## 1.22.12
 
 - Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.

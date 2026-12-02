@@ -1,3 +1,9 @@
+## 1.22.13
+
+- Passwords: the Bitwarden file export no longer ends up empty; if it cannot be written the app says why. Vaultwarden errors show the server's full reply.
+- Server chat: groups can have a password, be invite only, or both. Locked groups are hidden from everyone else. Needs the relay update.
+- Chat groups: older Lodica versions cannot open locked groups.
+
 ## 1.22.12
 
 - Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.
