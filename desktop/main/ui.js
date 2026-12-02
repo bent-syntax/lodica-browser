@@ -9,7 +9,7 @@ const INSET = 0; // pages fill the whole page area
 const RADIUS = 0; // no card corners
 const handlers = new Map();
 const waits = new Map(); // id -> resolve
-let win = null, view = null, top = null, divider = null, panel = null, lyrics = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false, lyricsReady = false;
+let dockRaised = false, win = null, view = null, top = null, divider = null, panel = null, lyrics = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false, lyricsReady = false;
 let lastMusic = null, lastPrefs = null;
 let refocus = () => {};
 let full = false; // page (e.g. a video) is fullscreen: hide the tab strip and bar
@@ -131,11 +131,14 @@ function fit() {
   top?.setBounds(cover && mode === "overlay" ? { x: 0, y: 0, width: 0, height: 0 } : left ? { x: 0, y: 0, width: left, height: Math.max(0, height - (bt ? 0 : bar)) } : { x: 0, y: 0, width, height: TOP });
   // "keep": overlay below the tab strip, so tabs and toolbar stay clickable (Settings tab).
   const ky = left ? 0 : TOP;
-  view.setBounds(mode === "keep" ? { x: left, y: ky, width: Math.max(0, width - left), height: Math.max(0, height - ky) }
+  view.setBounds(mode === "keep" || mode === "dock" ? { x: left, y: ky, width: Math.max(0, width - left), height: Math.max(0, height - ky) }
     : mode === "overlay" ? { x: 0, y: 0, width, height }
     : { x: left && bt ? left : 0, y: bt ? (left ? 0 : TOP) : Math.max(0, height - bar), width: Math.max(0, width - (bt ? left : 0)), height: bar });
   placePanel();
   placeLyrics();
+  // Dock mode: the chrome view only paints the bar and dock; the page raised above it takes the clicks.
+  if (mode === "dock") { require("./tabs").raisePage(); dockRaised = true; }
+  else if (dockRaised) { dockRaised = false; win.contentView.addChildView(view); if (lyrics) win.contentView.addChildView(lyrics); }
 }
 
 /** The AI panel sits on the right edge of the page area, as tall as the page. */
@@ -167,7 +170,7 @@ function setFull(on) {
 
 function layout(m) {
   const was = mode;
-  mode = m === "overlay" || m === "keep" ? m : "bar";
+  mode = m === "overlay" || m === "keep" || m === "dock" ? m : "bar";
   fit();
   if (mode !== "bar") view?.webContents.focus();
   else if (was !== "bar") refocus(); // keys must reach the page again once the overlay closes

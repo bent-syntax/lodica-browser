@@ -22,14 +22,17 @@ async function ensureOverlay() {
   ovOn = true;
   if (mainOverlay) { document.body.classList.add("ov"); return; }
   const s = atNewSize(() => { if (ovOn) document.body.classList.add("ov"); });
-  await inv("layout", keepOnly() ? "keep" : "overlay");
+  await inv("layout", layoutMode());
   await s.later();
 }
 // Only the Settings tab is open: keep the tab strip and toolbar usable around it.
 // Dialogs and popups on top of a settings-tab layer (e.g. the character sketch over the chat dock) keep the layout.
 // The address suggestions alone also keep it, so tabs and the new-tab button work while typing.
+// Only docked side panels (notes, chat) are open: the page beside them stays clickable.
+const dockOnly = () => STACK.some((l) => l.el.classList.contains("nb-dock")) && STACK.every((l) => l.el.classList.contains("nb-dock") || l.key === "sugg");
+const layoutMode = () => dockOnly() ? "dock" : keepOnly() ? "keep" : "overlay";
 const keepOnly = () => { const t = (l) => l.el.classList.contains("settings-tab"); return (STACK.length > 0 && STACK.every((l) => l.key === "sugg")) || (STACK.some(t) && STACK.every((l) => t(l) || !l.el.classList.contains("spage-layer"))); };
-let keepOn = false;
+let keepOn = false, dockOn = false;
 // Full-page layers (settings, notebook, chat) hide the tab strip so they take over the window.
 let covered = false;
 function syncCover() {
@@ -39,9 +42,14 @@ function syncCover() {
   if (dim !== dimmed) { dimmed = dim; inv("capdim", dim); }
   const keep = keepOnly();
   // After the last layer closes, maybeBar drops "keep" together with the layout so the toolbar does not jump.
+  const dockNow = dockOnly();
+  document.body.classList.toggle("docked", STACK.some((l) => l.el.classList.contains("nb-dock") && !l.el.classList.contains("room-full")));
   if (keep !== keepOn && (keep || STACK.length)) {
-    keepOn = keep; document.body.classList.toggle("keep", keep);
-    if (ovOn && !mainOverlay && STACK.length) inv("layout", keep ? "keep" : "overlay");
+    keepOn = keep; dockOn = dockNow; document.body.classList.toggle("keep", keep);
+    if (ovOn && !mainOverlay && STACK.length) inv("layout", layoutMode());
+  } else if (dockNow !== dockOn && STACK.length) {
+    dockOn = dockNow;
+    if (ovOn && !mainOverlay) inv("layout", layoutMode());
   }
 }
 let dimmed = false;

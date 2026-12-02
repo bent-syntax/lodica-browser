@@ -326,9 +326,16 @@ function show() {
   }
   place();
   deps.raise();
+  if (deps.ui.mode === "dock") raisePage();
 }
 
 function fit() { place(); }
+/** Put the page views above the chrome view (docked side panel open): bounds exclude bar and dock, so only the page gains clicks. */
+function raisePage() {
+  if (!win || win.isDestroyed()) return;
+  for (const v of [shownOther, shown]) if (v) { try { win.contentView.addChildView(v); } catch { /* gone */ } }
+  if (shownOther && deps.divider) win.contentView.addChildView(deps.divider);
+}
 
 function endSplit() {
   if (!split) return false;
@@ -649,6 +656,7 @@ const popupWins = new Set();
 const popups = () => [...popupWins].filter(w => !w.isDestroyed());
 
 module.exports = {
+  raisePage,
   popups,
   HOME, init, byContents, all, current, open, info, listing, select, create, duplicate, move, newTab: create, close, reopen,
   undoClose, closeAll, archive, setLogo, restore, deleteArchived, clearArchived, autoArchive, thumb, setLocked,
