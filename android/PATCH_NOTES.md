@@ -1,3 +1,9 @@
+## 1.22.7
+
+- Address bar: the shield button is gone (use the lock for site protection); editing shows just the field and a close button.
+- Address bar: sliding a finger along the URL moves the caret at once, and holding near an edge pans through long links. The bar no longer slides down after the keyboard closes.
+- The tour now rings the real address bar, tab count and menu.
+
 ## 1.22.6
 
 - Maintenance release; the desktop app has the fix.
