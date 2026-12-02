@@ -32,7 +32,7 @@ function originOf(uri) {
 }
 const baseOf = (a) => { let s = String(a || "").trim().replace(/\/+$/, ""); if (s && !s.includes("://")) s = "https://" + s; return s; };
 
-function create(vault, fetchFn = (...a) => fetch(...a)) {
+function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
   let server = "", email = "", busy = false, status = "", timer = null;
   const load = () => {
     server = store.loadSecret("vwserver", "") || ""; email = store.loadSecret("vwemail", "") || "";
@@ -104,10 +104,11 @@ function create(vault, fetchFn = (...a) => fetch(...a)) {
       if ((c.type ?? c.Type) !== 1 || c.deletedDate) continue;
       let k = uk;
       if (c.key) { const kb = decrypt(c.key, uk); if (kb && kb.length === 64) k = keysOf(kb); }
-      const l = c.login; if (!l || !l.uris || !l.uris.length) continue;
-      const uri = decryptText(l.uris[0].uri, k); const origin = uri && originOf(uri);
-      if (!origin) continue;
-      out.push({ id: c.id, origin, user: decryptText(l.username, k) || "", pass: decryptText(l.password, k) || "", at: Date.parse(c.revisionDate) || 0, raw: c, keys: k });
+      const l = c.login; if (!l) continue;
+      const uri = l.uris && l.uris.length ? decryptText(l.uris[0].uri, k) : null; const origin = (uri && originOf(uri)) || "";
+      const otp = l.totp ? decryptText(l.totp, k) : null;
+      if (!origin && !otp) continue; // nothing Lodica can use
+      out.push({ id: c.id, origin, user: decryptText(l.username, k) || "", pass: decryptText(l.password, k) || "", at: Date.parse(c.revisionDate) || 0, raw: c, keys: k, name: decryptText(c.name, k) || "", totp: otp || "" });
     }
     return out;
   }
@@ -119,7 +120,8 @@ function create(vault, fetchFn = (...a) => fetch(...a)) {
     try {
       const tok = await token();
       const uk = keysOf(Buffer.from(store.loadSecret("vwkey", ""), "base64"));
-      let remote = await fetchAll(tok, uk);
+      let all = await fetchAll(tok, uk);
+      let remote = all.filter((r) => r.origin && r.pass); // logins with an address and a password; the rest only carries authenticator keys
       // The same account twice (same site and username): keep the newest, trash the older server copies and drop older local ones.
       const acct = (o, u) => { let h = ""; try { h = new URL(o).hostname.toLowerCase().replace(/^www\./, ""); } catch { h = o; } return h + "\n" + String(u || "").toLowerCase(); };
       const keep = new Map();
@@ -146,6 +148,40 @@ function create(vault, fetchFn = (...a) => fetch(...a)) {
         const body = { type: 1, name: encrypt(host, uk), favorite: false, login: { username: encrypt(l.user || "", uk), password: encrypt(l.pass, uk), uris: [{ uri: encrypt(l.origin, uk), match: null }] } };
         const c = await call("POST", server + "/api/ciphers", { body, bearer: tok });
         if (c.code < 200 || c.code > 299) throw new Error("Could not save " + host + " (" + c.code + ")");
+        pushed++;
+      }
+      // Authenticator keys ride along in the login item's one-time-code field (an otpauth:// link or a bare base32 secret).
+      const otp = totp || require("./totp");
+      const norm = (x) => String(x || "").toUpperCase().replace(/[\s=-]/g, "");
+      const bare = (h) => String(h || "").toLowerCase().replace(/^www\./, "").split(".").slice(-2).join(".");
+      const mineOtp = otp.exportAll();
+      const known = new Set();
+      for (const r of all) {
+        if (!r.totp) continue;
+        const t = otp.fromText(r.totp); if (!t) continue;
+        known.add(norm(t.secret));
+        if (!mineOtp.some((m) => norm(m.secret) === norm(t.secret))) {
+          let host = ""; try { host = r.origin ? new URL(r.origin).hostname.replace(/^www\./, "") : ""; } catch { /* no host */ }
+          otp.importMany([{ id: "vw-" + r.id, label: r.name || t.label, issuer: t.issuer, name: t.name, secret: norm(t.secret), digits: t.digits, period: t.period, algo: t.algo, host }]);
+          pulled++;
+        }
+      }
+      const uriOf = (m) => "otpauth://totp/" + encodeURIComponent(m.label || m.host || "Account") + "?secret=" + norm(m.secret) + "&algorithm=" + (m.algo || "SHA1") + "&digits=" + (m.digits || 6) + "&period=" + (m.period || 30);
+      for (const m of mineOtp) {
+        if (known.has(norm(m.secret))) continue;
+        const target = m.host ? all.find((r) => !r.totp && r.origin && bare(new URL(r.origin).hostname) === bare(m.host)) : null;
+        if (target) {
+          const c = JSON.parse(JSON.stringify(target.raw));
+          c.login.totp = encrypt(uriOf(m), target.keys);
+          const u = await call("PUT", server + "/api/ciphers/" + target.id, { body: c, bearer: tok });
+          if (u.code < 200 || u.code > 299) throw new Error("Could not save the authenticator key for " + m.host + " (" + u.code + ")");
+          target.totp = uriOf(m);
+        } else {
+          const login = { username: null, password: null, totp: encrypt(uriOf(m), uk) };
+          if (m.host) login.uris = [{ uri: encrypt("https://" + m.host, uk), match: null }];
+          const cr = await call("POST", server + "/api/ciphers", { body: { type: 1, name: encrypt(m.label || m.host || "Authenticator", uk), favorite: false, login }, bearer: tok });
+          if (cr.code < 200 || cr.code > 299) throw new Error("Could not save the authenticator key (" + cr.code + ")");
+        }
         pushed++;
       }
       status = "Synced: " + pulled + " from the server, " + pushed + " sent";

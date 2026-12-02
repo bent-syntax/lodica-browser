@@ -180,7 +180,7 @@ object Vaultwarden {
 
     // --- sync ---
 
-    private class Remote(val id: String, val origin: String, val username: String, val password: String, val json: JSONObject, val keys: Keys, val at: Long)
+    private class Remote(val id: String, val origin: String, val username: String, val password: String, val json: JSONObject, val keys: Keys, val at: Long, val name: String = "", val totp: String? = null)
 
     private fun originOf(uri: String): String? {
         val u = Uri.parse(if (uri.contains("://")) uri else "https://$uri")
@@ -208,11 +208,14 @@ object Vaultwarden {
             val k = c.optString("key").takeIf { it.isNotEmpty() }?.let { decrypt(it, userKey) }?.takeIf { it.size == 64 }?.let { Keys.of(it) } ?: userKey
             val login = c.optJSONObject("login") ?: continue
             val uris = login.optJSONArray("uris")
-            val uri = (if (uris != null && uris.length() > 0) decryptText(uris.getJSONObject(0).optString("uri"), k) else null) ?: continue
-            val origin = originOf(uri) ?: continue
+            val uri = if (uris != null && uris.length() > 0) decryptText(uris.getJSONObject(0).optString("uri"), k) else null
+            val origin = uri?.let { originOf(it) }.orEmpty()
+            val totp = decryptText(login.optString("totp"), k)?.takeIf { it.isNotBlank() }
+            if (origin.isEmpty() && totp == null) continue // nothing Lodica can use
             val user = decryptText(login.optString("username"), k).orEmpty()
             val pass = decryptText(login.optString("password"), k).orEmpty()
-            out += Remote(c.getString("id"), origin, user, pass, c, k, runCatching { java.time.Instant.parse(c.optString("revisionDate")).toEpochMilli() }.getOrDefault(0L))
+            out += Remote(c.getString("id"), origin, user, pass, c, k, runCatching { java.time.Instant.parse(c.optString("revisionDate")).toEpochMilli() }.getOrDefault(0L),
+                decryptText(c.optString("name"), k).orEmpty(), totp)
         }
         return out
     }
@@ -235,6 +238,41 @@ object Vaultwarden {
         if (res.code !in 200..299) error("Could not update ${l.origin} (${res.code})")
     }
 
+    // --- authenticator keys (the login item's totp field: an otpauth:// link or a bare base32 secret) ---
+
+    private class ParsedTotp(val secret: String, val digits: Int, val period: Int, val algo: String)
+
+    private fun normSecret(s: String) = s.replace(Regex("[\\s=-]"), "").uppercase()
+
+    private fun parseTotp(s: String): ParsedTotp? {
+        val t = s.trim()
+        if (t.startsWith("steam://", true)) return null
+        if (!t.startsWith("otpauth://", true)) return normSecret(t).takeIf { it.length >= 8 && it.matches(Regex("[A-Z2-7]+")) }?.let { ParsedTotp(it, 6, 30, "SHA1") }
+        val u = Uri.parse(t)
+        val secret = normSecret(u.getQueryParameter("secret").orEmpty())
+        if (secret.length < 8) return null
+        val algo = u.getQueryParameter("algorithm")?.uppercase()?.takeIf { it in listOf("SHA1", "SHA256", "SHA512") } ?: "SHA1"
+        return ParsedTotp(secret, u.getQueryParameter("digits")?.toIntOrNull()?.takeIf { it in 6..8 } ?: 6, u.getQueryParameter("period")?.toIntOrNull()?.takeIf { it > 0 } ?: 30, algo)
+    }
+
+    private fun totpUri(e: TotpEntry) = "otpauth://totp/" + Uri.encode(e.label.ifBlank { e.host }) + "?secret=" + normSecret(e.secret) +
+        "&algorithm=" + e.algo + "&digits=" + e.digits + "&period=" + e.period
+
+    private fun putTotp(srv: String, tok: String, r: Remote, e: TotpEntry) {
+        val c = JSONObject(r.json.toString())
+        c.getJSONObject("login").put("totp", encrypt(totpUri(e), r.keys))
+        val res = http("PUT", "$srv/api/ciphers/${r.id}", c.toString(), bearer = tok)
+        if (res.code !in 200..299) error("Could not save the authenticator key for ${e.host} (${res.code})")
+    }
+
+    private fun createTotp(srv: String, tok: String, userKey: Keys, e: TotpEntry) {
+        val login = JSONObject().put("username", JSONObject.NULL).put("password", JSONObject.NULL).put("totp", encrypt(totpUri(e), userKey))
+        if (e.host.isNotBlank()) login.put("uris", JSONArray().put(JSONObject().put("uri", encrypt("https://" + e.host, userKey)).put("match", JSONObject.NULL)))
+        val body = JSONObject().put("type", 1).put("name", encrypt(e.label.ifBlank { e.host.ifBlank { "Authenticator" } }, userKey)).put("favorite", false).put("login", login)
+        val res = http("POST", "$srv/api/ciphers", body.toString(), bearer = tok)
+        if (res.code !in 200..299) error("Could not save the authenticator key (${res.code})")
+    }
+
     /** Pulls the server's logins in, pushes local-only and changed ones up. [done] gets a summary or an error message. */
     fun syncNow(done: (String) -> Unit) {
         if (!connected || busy) { done(if (busy) "Already syncing" else "Not logged in"); return }
@@ -248,7 +286,7 @@ object Vaultwarden {
                 remote = fetch(srv, tok, userKey!!)
                 // The same account twice on the server (same site and username): keep the newest, move the older ones to the trash.
                 val accountOf = { r: Remote -> Uri.parse(r.origin).host.orEmpty().lowercase().removePrefix("www.") + "\n" + r.username.lowercase() }
-                val dups = remote.groupBy(accountOf).values.flatMap { g -> g.sortedByDescending { it.at }.drop(1) }
+                val dups = remote.filter { it.origin.isNotEmpty() && it.password.isNotEmpty() }.groupBy(accountOf).values.flatMap { g -> g.sortedByDescending { it.at }.drop(1) }
                 dups.forEach { runCatching { http("PUT", "$srv/api/ciphers/${it.id}/delete", "{}", bearer = tok) } }
                 remote = remote.filter { it !in dups }
             }.exceptionOrNull()?.message
@@ -257,10 +295,11 @@ object Vaultwarden {
                 Vault.dedupe() // runs before the read below: the vault works through its jobs in order
                 Vault.all().accept({ local ->
                     val mine = local.orEmpty()
-                    val byKey = remote.associateBy { it.origin + "|" + it.username }
+                    val sites = remote.filter { it.origin.isNotEmpty() && it.password.isNotEmpty() }
+                    val byKey = sites.associateBy { it.origin + "|" + it.username }
                     var pulled = 0; var pushed = 0
                     val toCreate = ArrayList<SavedLogin>(); val toUpdate = ArrayList<Pair<Remote, SavedLogin>>()
-                    for (r in remote) {
+                    for (r in sites) {
                         val l = mine.firstOrNull { it.origin == r.origin && it.username == r.username }
                         if (l == null) { Vault.save(null, r.origin, null, null, r.username, r.password); pulled++ }
                         else if (l.password != r.password) {
@@ -269,15 +308,37 @@ object Vaultwarden {
                         }
                     }
                     for (l in mine) if (!byKey.containsKey(l.origin + "|" + l.username) && l.password.isNotEmpty()) toCreate += l
-                    Thread {
-                        val msg = runCatching {
-                            toCreate.forEach { create(srv, tok, userKey!!, it); pushed++ }
-                            toUpdate.forEach { (r, l) -> update(srv, tok, r, l); pushed++ }
-                            dirty.clear(); lastSync = System.currentTimeMillis()
-                            "Synced: $pulled from the server, $pushed sent"
-                        }.getOrElse { it.message ?: "Sync failed" }
-                        post { busy = false; status = msg; done(msg) }
-                    }.start()
+                    // Authenticator keys ride along in the login item's one-time-code field.
+                    Vault.totpAll().accept({ tl ->
+                        val mineTotp = tl.orEmpty()
+                        val known = remote.mapNotNull { r -> r.totp?.let { parseTotp(it)?.secret } }.toSet()
+                        for (r in remote) {
+                            val t = r.totp?.let { parseTotp(it) } ?: continue
+                            if (mineTotp.none { normSecret(it.secret) == t.secret }) {
+                                Vault.totpAdd(TotpEntry("vw:" + r.id, Uri.parse(r.origin.ifEmpty { "https://x" }).host.takeIf { r.origin.isNotEmpty() }.orEmpty(),
+                                    r.name.ifBlank { r.username }.ifBlank { "Authenticator" }, t.secret, t.digits, t.period, t.algo))
+                                pulled++
+                            }
+                        }
+                        val totpUpdate = ArrayList<Pair<Remote, TotpEntry>>(); val totpCreate = ArrayList<TotpEntry>()
+                        for (e in mineTotp) {
+                            if (normSecret(e.secret) in known) continue
+                            val base = Relay.baseDomain(e.host)
+                            val r = if (base.isEmpty()) null else remote.firstOrNull { it.totp == null && it.origin.isNotEmpty() && Relay.baseDomain(Uri.parse(it.origin).host.orEmpty()) == base }
+                            if (r != null) totpUpdate += r to e else totpCreate += e
+                        }
+                        Thread {
+                            val msg = runCatching {
+                                toCreate.forEach { create(srv, tok, userKey!!, it); pushed++ }
+                                toUpdate.forEach { (r, l) -> update(srv, tok, r, l); pushed++ }
+                                totpUpdate.forEach { (r, e) -> putTotp(srv, tok, r, e); pushed++ }
+                                totpCreate.forEach { createTotp(srv, tok, userKey!!, it); pushed++ }
+                                dirty.clear(); lastSync = System.currentTimeMillis()
+                                "Synced: $pulled from the server, $pushed sent"
+                            }.getOrElse { it.message ?: "Sync failed" }
+                            post { busy = false; status = msg; done(msg) }
+                        }.start()
+                    }, { _ -> busy = false; status = "Could not read the authenticator keys"; done(status) })
                 }, { _ -> busy = false; status = "Could not read the local vault"; done(status) })
             }
         }.start()

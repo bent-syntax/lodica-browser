@@ -16,6 +16,7 @@ const { encrypt, decrypt, stretch } = vw.create({ exportAll: () => [], save() {}
 const wrap = encrypt;
 const ciphers = [{ id: 'c1', type: 1, deletedDate: null, revisionDate: '2026-01-01T00:00:00Z', name: wrap('github.com', uk), login: { username: wrap('octo', uk), password: wrap('remote-pass', uk), uris: [{ uri: wrap('https://github.com', uk) }] } }];
 const log = [];
+const totpLog = [];
 
 const server = http.createServer((q, r) => {
   let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
@@ -34,9 +35,9 @@ const server = http.createServer((q, r) => {
     }
     if (!/^Bearer AT2?$/.test(q.headers.authorization || '')) return j({}, 401);
     if (q.url.startsWith('/api/sync')) return j({ ciphers });
-    if (q.method === 'POST' && q.url === '/api/ciphers') { const o = JSON.parse(b); log.push(['create', decrypt(o.login.uris[0].uri, uk).toString(), decrypt(o.login.password, uk).toString()]); ciphers.push({ id: 'n' + ciphers.length, type: 1, deletedDate: null, revisionDate: new Date().toISOString(), ...o }); return j({}); }
+    if (q.method === 'POST' && q.url === '/api/ciphers') { const o = JSON.parse(b); if (!o.login.password) { totpLog.push(['create', decrypt(o.name, uk).toString(), decrypt(o.login.totp, uk).toString()]); ciphers.push({ id: 't' + ciphers.length, type: 1, deletedDate: null, revisionDate: new Date().toISOString(), ...o }); return j({}); } log.push(['create', decrypt(o.login.uris[0].uri, uk).toString(), decrypt(o.login.password, uk).toString()]); ciphers.push({ id: 'n' + ciphers.length, type: 1, deletedDate: null, revisionDate: new Date().toISOString(), ...o }); return j({}); }
     if (q.method === 'PUT' && q.url.endsWith('/delete')) { log.push(['delete', q.url]); return j({}); }
-    if (q.method === 'PUT') { const o = JSON.parse(b); log.push(['update', decrypt(o.login.password, uk).toString()]); return j({}); }
+    if (q.method === 'PUT') { const o = JSON.parse(b); if (o.login.totp) { const t = decrypt(o.login.totp, uk).toString(); if (/Mine2/.test(t)) { totpLog.push(['put', t]); if (!o.login.password || o.login.password === ciphers.find((x) => x.id === q.url.split('/').pop()).login.password) return j({}); } } log.push(['update', decrypt(o.login.password, uk).toString()]); return j({}); }
     j({}, 404);
   });
 });
@@ -49,7 +50,16 @@ const server = http.createServer((q, r) => {
     exportAll: () => local.map((e) => ({ ...e })),
     save: (origin, user, pass) => { const e = local.find((x) => x.origin === origin && x.user === user); if (e) { e.pass = pass; e.saved = Date.now(); } else local.push({ origin, user, pass, saved: Date.now() }); return true; },
   };
-  const api = vw.create(vault);
+  // Authenticator keys: a fake local store with the same surface as main/totp.js.
+  const otpLocal = [{ id: 'l1', label: 'Mine', issuer: '', name: '', secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', digits: 6, period: 30, algo: 'SHA1', host: 'unknown-site.test' }];
+  const otp = {
+    exportAll: () => otpLocal.map((x) => ({ ...x })),
+    importMany: (l) => { otpLocal.push(...l); return true; },
+    fromText: (t) => { const m = /secret=([A-Z2-7]+)/.exec(t); const bareSecret = /^[A-Z2-7]{16,}$/.test(t) ? t : null; const sec = m ? m[1] : bareSecret; return sec ? { label: 'Account', issuer: '', name: '', secret: sec, digits: 6, period: 30, algo: 'SHA1' } : null; },
+  };
+  ciphers[0].login.totp = wrap('otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub', uk);
+  ciphers.push({ id: 't1', type: 1, deletedDate: null, revisionDate: '2026-01-01T00:00:00Z', name: wrap('Bank', uk), login: { username: null, password: null, totp: wrap('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uk) } });
+  const api = vw.create(vault, undefined, otp);
   assert.strictEqual(api.state().connected, false);
   assert.match((await api.login(url, EMAIL, 'wrong', '')).error, /Wrong email or master password/);
   assert.strictEqual((await api.login(url, EMAIL, PW, '')).ok, true);
@@ -57,12 +67,21 @@ const server = http.createServer((q, r) => {
   assert.strictEqual(api.state().connected, true);
   assert.deepStrictEqual(local.map((e) => [e.origin, e.user, e.pass]), [['https://github.com', 'octo', 'remote-pass']]);
 
+  assert.ok(otpLocal.some((x) => x.secret === 'JBSWY3DPEHPK3PXP' && x.host === 'github.com'), JSON.stringify(otpLocal));
+  assert.ok(otpLocal.some((x) => x.secret === 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' && x.label === 'Bank'), JSON.stringify(otpLocal));
+  assert.ok(totpLog.some((x) => x[0] === 'create' && /^otpauth:\/\/totp\/Mine\?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ/.test(x[2])), JSON.stringify(totpLog));
+
   // A new local login goes up; a login changed here after the server copy goes up as an update.
   vault.save('https://example.org', 'me', 'local-pass');
   vault.save('https://github.com', 'octo', 'changed-here');
   const r = await api.sync();
   assert.ok(r.ok, JSON.stringify(r));
   assert.deepStrictEqual(log.filter((x) => x[0] !== 'delete'), [['update', 'changed-here'], ['create', 'https://example.org', 'local-pass']]);
+
+  // A local authenticator key for a site that already has a login on the server is attached to that login.
+  otpLocal.push({ id: 'l2', label: 'Mine2', issuer: '', name: '', secret: 'MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK', digits: 6, period: 30, algo: 'SHA1', host: 'example.org' });
+  assert.ok((await api.sync()).ok);
+  assert.ok(totpLog.some((x) => x[0] === 'put' && /Mine2\?secret=MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK/.test(x[1])), JSON.stringify(totpLog));
 
   // A newer server copy wins over an older local one.
   ciphers[0].revisionDate = new Date(Date.now() + 60000).toISOString();
