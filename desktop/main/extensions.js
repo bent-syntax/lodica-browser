@@ -230,7 +230,21 @@ function open(id, anchor) {
 }
 
 /** Load every enabled extension. Call once after the app is ready. */
+/** "Install into Lodica" on the Chrome Web Store page (preload/content.js): only that site may ask, and only for an extension ID. */
+function listenStore() {
+  const { ipcMain } = require("electron");
+  ipcMain.handle("storeInstall", async (e, id) => {
+    let host = "";
+    try { host = new URL(e.senderFrame ? e.senderFrame.url : e.sender.getURL()).hostname; } catch { /* no url */ }
+    if (!/^(chromewebstore\.google\.com|chrome\.google\.com)$/.test(host) || !/^[a-p]{32}$/.test(String(id))) return { ok: false, error: "Not allowed" };
+    const r = await install(String(id));
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  });
+}
+
+let storeListening = false;
 async function init() {
+  if (!storeListening) { storeListening = true; try { listenStore(); } catch { /* no electron (tests) */ } }
   for (const x of list) {
     if (!x.on) continue;
     try { const e = await loadInto(path.join(dir(), x.id)); x.runtimeId = e?.id; } catch (e) { console.error("extension", x.id, e.message); }

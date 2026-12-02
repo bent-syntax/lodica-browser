@@ -96,6 +96,14 @@ const server = http.createServer((q, r) => {
   assert.ok(log.slice(before).some((x) => x[0] === 'update' && x[1] === 'mine-wins'), JSON.stringify(log.slice(before)));
   assert.strictEqual(local.find((e) => e.origin === 'https://github.com').pass, 'mine-wins');
 
+  // Bitwarden file export: unencrypted JSON, authenticator keys inside the matching login.
+  const exp = JSON.parse(api.exportJson());
+  assert.strictEqual(exp.encrypted, false);
+  assert.ok(Array.isArray(exp.folders) && Array.isArray(exp.items) && exp.items.every((i) => i.type === 1 && i.login && typeof i.name === 'string'));
+  const gh = exp.items.find((i) => i.login.uris[0] && i.login.uris[0].uri === 'https://github.com');
+  assert.strictEqual(gh.login.password, 'mine-wins');
+  assert.ok(exp.items.some((i) => i.login.totp && /secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ/.test(i.login.totp)));
+
   assert.strictEqual(await api.forget('https://github.com', 'octo'), true);
   assert.ok(log.some((x) => x[0] === 'delete' && /\/api\/ciphers\/c1\/delete/.test(x[1])), JSON.stringify(log));
   // The same account twice on the server: the newest copy is kept locally, the older one goes to the trash.

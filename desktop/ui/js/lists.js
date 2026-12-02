@@ -90,12 +90,12 @@ async function openPasswords() {
     const vwRow = async () => {
       const st = (await inv("vaultwarden.state")) || {};
       const box = h("div", { class: "vw-box", style: "display:flex;flex-direction:column;gap:8px;padding:8px 16px" });
+      box.append(h("button", { class: "chip", text: "Export as Bitwarden file (.json)", act: async () => { const r = await inv("vaultwarden.exportFile"); if (r && r.ok) toast("Saved. It holds plain-text passwords: import it, then delete it."); else if (r && !r.canceled) toast((r && r.error) || "Export failed"); } }));
       if (st.connected) {
         box.append(h("div", { class: "muted", text: "Vaultwarden: " + st.email + (st.status ? " · " + st.status : "") }),
           h("div", { style: "display:flex;gap:8px" },
             h("button", { class: "chip", text: "Sync now", act: async () => { const r = await inv("vaultwarden.sync"); toast(r && r.ok ? r.message : (r && r.error) || "Sync failed"); load(); } }),
-            h("button", { class: "chip", text: "Export to Vaultwarden", act: async () => { const r = await inv("vaultwarden.export"); toast(r && r.ok ? "Exported: " + r.pushed + " sent" : (r && r.error) || "Export failed"); load(); } }),
-            h("button", { class: "chip", text: "Log out", act: async () => { await inv("vaultwarden.logout"); load(); } })));
+                        h("button", { class: "chip", text: "Log out", act: async () => { await inv("vaultwarden.logout"); load(); } })));
       } else {
         const addr = h("input", { class: "field", placeholder: "https://vault.example.com", "aria-label": "Vaultwarden address" });
         const mail = h("input", { class: "field", placeholder: "Email", "aria-label": "Vaultwarden email" });

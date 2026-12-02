@@ -1791,6 +1791,19 @@ private fun VaultwardenRow(reload: () -> Unit) {
     val ctx = LocalContext.current
     var dialog by remember { mutableStateOf(false) }
     LinkRow(if (vw.connected) "Vaultwarden: ${vw.email}" else "Connect Vaultwarden", if (vw.connected) Mist else Amber) { dialog = true }
+    // Export: an unencrypted Bitwarden JSON file that imports in any Vaultwarden or Bitwarden web vault.
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) Vault.all().accept({ ll -> Vault.totpAll().accept({ tl ->
+            val json = vw.exportJson(ll.orEmpty(), tl.orEmpty())
+            Thread {
+                val ok = runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) } }.isSuccess
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    Toast.makeText(ctx, if (ok) "Saved. It holds plain-text passwords: import it, then delete it." else "Could not save the file", Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }, { _ -> }) }, { _ -> })
+    }
+    LinkRow("Export as Bitwarden file (.json)") { export.launch("lodica-bitwarden-export.json") }
     if (vw.status.isNotBlank() && vw.connected) Text(vw.status, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
     if (!dialog) return
     val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh)
@@ -1803,9 +1816,6 @@ private fun VaultwardenRow(reload: () -> Unit) {
             confirmButton = { DlgPrimary(onClick = { vw.syncNow { reload() }; dialog = false }) { Text(if (vw.busy) "Syncing…" else "Sync now") } },
             dismissButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    DlgSecondary(onClick = {
-                        vw.syncNow(pushOnly = true) { msg -> Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }; dialog = false
-                    }) { Text("Export to Vaultwarden") }
                     DlgSecondary(onClick = { vw.logout(); dialog = false }) { Text("Log out") }
                 }
             },

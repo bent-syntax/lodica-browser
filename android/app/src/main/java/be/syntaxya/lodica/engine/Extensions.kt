@@ -143,6 +143,29 @@ object Extensions {
         })
     }
 
+    private val ADDON_PAGE = Regex("^https://addons\\.mozilla\\.org/[^/]+/(?:android|firefox)/addon/([A-Za-z0-9_@.%-]{1,80})(?:/|$)")
+
+    /** The add-on slug when [url] is an add-on page on addons.mozilla.org, else null. */
+    fun addonSlug(url: String): String? = ADDON_PAGE.find(url.substringBefore('?').substringBefore('#'))?.groupValues?.get(1)
+
+    /** "Install into Lodica" on an add-on page: look the add-on up on AMO and install its file the same way the search list does. */
+    fun installFromStore(ctx: Context, slug: String) {
+        android.widget.Toast.makeText(ctx, "Installing…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val c = URL("https://addons.mozilla.org/api/v5/addons/addon/" + URLEncoder.encode(slug, "UTF-8") + "/?app=android&lang=en-US").openConnection() as HttpURLConnection
+                c.connectTimeout = 10000; c.readTimeout = 15000
+                val r = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val xpi = r.optJSONObject("current_version")?.optJSONObject("file")?.optString("url").orEmpty()
+                if (xpi.isEmpty()) { main.post { android.widget.Toast.makeText(ctx, "No installable file for this add-on", android.widget.Toast.LENGTH_LONG).show() }; return@Thread }
+                main.post { install(ctx, Hit(localized(r.opt("name")), "", xpi)) }
+            } catch (e: Exception) {
+                Log.w(TAG, "store install failed", e)
+                main.post { android.widget.Toast.makeText(ctx, "Could not install. Check your connection.", android.widget.Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
     fun installFile(ctx: Context, uri: android.net.Uri) {
         busy = true; status = null
         Thread {

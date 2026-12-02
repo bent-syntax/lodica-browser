@@ -223,11 +223,12 @@ object Vaultwarden {
     private fun create(srv: String, tok: String, userKey: Keys, l: SavedLogin) {
         val host = Uri.parse(l.origin).host ?: l.origin
         val body = JSONObject()
-            .put("type", 1).put("name", encrypt(host, userKey)).put("favorite", false)
-            .put("login", JSONObject().put("username", encrypt(l.username, userKey)).put("password", encrypt(l.password, userKey))
+            .put("type", 1).put("folderId", JSONObject.NULL).put("organizationId", JSONObject.NULL).put("name", encrypt(host, userKey)).put("notes", JSONObject.NULL)
+            .put("favorite", false).put("reprompt", 0).put("fields", JSONArray()).put("passwordHistory", JSONArray())
+            .put("login", JSONObject().put("username", encrypt(l.username, userKey)).put("password", encrypt(l.password, userKey)).put("totp", JSONObject.NULL)
                 .put("uris", JSONArray().put(JSONObject().put("uri", encrypt(l.origin, userKey)).put("match", JSONObject.NULL))))
         val r = http("POST", "$srv/api/ciphers", body.toString(), bearer = tok)
-        if (r.code !in 200..299) error("Could not save ${host} (${r.code})")
+        if (r.code !in 200..299) error("Could not save $host (${r.code}: ${r.body.take(160)})")
     }
 
     private fun update(srv: String, tok: String, r: Remote, l: SavedLogin) {
@@ -236,6 +237,31 @@ object Vaultwarden {
         login.put("username", encrypt(l.username, r.keys)).put("password", encrypt(l.password, r.keys))
         val res = http("PUT", "$srv/api/ciphers/${r.id}", c.toString(), bearer = tok)
         if (res.code !in 200..299) error("Could not update ${l.origin} (${res.code})")
+    }
+
+    /**
+     * The whole vault as an unencrypted Bitwarden JSON export (Settings > Export vault > .json in Bitwarden): import it in the
+     * Vaultwarden or Bitwarden web vault. Authenticator keys go into the matching login, or become items of their own.
+     */
+    fun exportJson(logins: List<SavedLogin>, totps: List<TotpEntry>): String {
+        val nul = JSONObject.NULL
+        val items = ArrayList<JSONObject>()
+        fun make(name: String, user: String, pass: String, uri: String, totp: String?) = JSONObject()
+            .put("id", UUID.randomUUID().toString()).put("organizationId", nul).put("folderId", nul).put("type", 1).put("reprompt", 0)
+            .put("name", name).put("notes", nul).put("favorite", false)
+            .put("login", JSONObject()
+                .put("uris", if (uri.isEmpty()) JSONArray() else JSONArray().put(JSONObject().put("match", nul).put("uri", uri)))
+                .put("username", if (user.isEmpty()) nul else user).put("password", if (pass.isEmpty()) nul else pass).put("totp", totp ?: nul))
+            .put("collectionIds", nul)
+        val byLogin = HashMap<SavedLogin, JSONObject>()
+        for (l in logins) { val o = make(Uri.parse(l.origin).host ?: l.origin, l.username, l.password, l.origin, null); items += o; byLogin[l] = o }
+        for (e in totps) {
+            val base = Relay.baseDomain(e.host)
+            val target = if (base.isEmpty()) null else logins.firstOrNull { Relay.baseDomain(Uri.parse(it.origin).host.orEmpty()) == base && byLogin[it]!!.getJSONObject("login").isNull("totp") }
+            if (target != null) byLogin[target]!!.getJSONObject("login").put("totp", totpUri(e))
+            else items += make(e.label.ifBlank { e.host.ifBlank { "Authenticator" } }, "", "", if (e.host.isBlank()) "" else "https://" + e.host, totpUri(e))
+        }
+        return JSONObject().put("encrypted", false).put("folders", JSONArray()).put("items", JSONArray(items)).toString(2)
     }
 
     // --- authenticator keys (the login item's totp field: an otpauth:// link or a bare base32 secret) ---

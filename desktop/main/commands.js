@@ -621,6 +621,13 @@ function init(deps) {
   on("vaultwarden.logout", () => require("./vaultwarden").get().logout());
   on("vaultwarden.sync", () => require("./vaultwarden").get().sync());
   on("vaultwarden.export", () => require("./vaultwarden").get().sync(true));
+  on("vaultwarden.exportFile", async () => {
+    const { dialog } = require("electron");
+    const r = await dialog.showSaveDialog(d.win(), { title: "Export as Bitwarden file", defaultPath: "lodica-bitwarden-export.json", filters: [{ name: "Bitwarden JSON", extensions: ["json"] }] });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    try { require("fs").writeFileSync(r.filePath, require("./vaultwarden").get().exportJson(), { mode: 0o600 }); return { ok: true, path: r.filePath }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+  });
   on("vault.copy", (origin, user) => {
     const ok = vault.copy(str(origin), str(user));
     if (ok) ui.toast("Password copied");

@@ -320,6 +320,8 @@ private fun BrowserScreen() {
                 Ui.clipLink?.takeIf { !Ui.editing }?.let { ClipChip(it) }
                 if (tab != null && !Ui.editing && !locked && tab.emailFocus && tab.emailSignup && Prefs.dummyLogin && Relay.available && Relay.baseDomain(tab.host) !in Prefs.noDummy) HiddenEmailChip(tab)
                 if (tab != null && !Ui.editing && !locked && WebApps.installable(tab) && tab.host !in Ui.installDismissed) InstallChip(tab)
+                // Add-on page on addons.mozilla.org: the page's own install button is for Firefox, so offer Lodica's.
+                if (tab != null && !Ui.editing && !locked) be.syntaxya.lodica.engine.Extensions.addonSlug(tab.url)?.let { AddonChip(it) }
                 Relay.incoming?.let { MailBanner(it) }
             }
             BottomBar(query, { query = it }, Modifier.align(Alignment.BottomCenter))
@@ -362,6 +364,17 @@ private fun InstallChip(tab: be.syntaxya.lodica.tabs.Tab) {
             Text("Install ${name.ifEmpty { tab.host }} as an app", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             TextButton(onClick = { Ui.installDismissed += tab.host; WebApps.install(ctx, tab) }) { Text("Install", color = Amber, fontSize = 13.sp) }
             TextButton(onClick = { Ui.installDismissed += tab.host }) { Text("Not now", color = Muted, fontSize = 13.sp) }
+        }
+    }
+}
+
+@Composable
+private fun AddonChip(slug: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Surface(shape = RoundedCornerShape(20.dp), color = GraphiteRaised, contentColor = Mist, shadowElevation = 4.dp, modifier = Modifier.padding(bottom = 6.dp)) {
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Add this extension to Lodica", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            TextButton(onClick = { be.syntaxya.lodica.engine.Extensions.installFromStore(ctx, android.net.Uri.decode(slug)) }) { Text("Install into Lodica", color = Amber, fontSize = 13.sp) }
         }
     }
 }

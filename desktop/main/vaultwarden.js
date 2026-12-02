@@ -146,9 +146,9 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
       for (const l of local) {
         if (!l.pass || remote.some((r) => r.origin === l.origin && r.user === (l.user || ""))) continue;
         const host = new URL(l.origin).hostname;
-        const body = { type: 1, name: encrypt(host, uk), favorite: false, login: { username: encrypt(l.user || "", uk), password: encrypt(l.pass, uk), uris: [{ uri: encrypt(l.origin, uk), match: null }] } };
+        const body = { type: 1, folderId: null, organizationId: null, name: encrypt(host, uk), notes: null, favorite: false, reprompt: 0, fields: [], passwordHistory: [], login: { username: encrypt(l.user || "", uk), password: encrypt(l.pass, uk), totp: null, uris: [{ uri: encrypt(l.origin, uk), match: null }] } };
         const c = await call("POST", server + "/api/ciphers", { body, bearer: tok });
-        if (c.code < 200 || c.code > 299) throw new Error("Could not save " + host + " (" + c.code + ")");
+        if (c.code < 200 || c.code > 299) throw new Error("Could not save " + host + " (" + c.code + ": " + String(c.text || "").slice(0, 160) + ")");
         pushed++;
       }
       // Authenticator keys ride along in the login item's one-time-code field (an otpauth:// link or a bare base32 secret).
@@ -210,7 +210,22 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
     } catch { return false; }
   }
 
-  return { login, logout, sync, changed, forget, state: () => ({ connected: connected(), server, email, status, busy }), _crypto: { encrypt, decrypt, stretch } };
+  /** The whole vault as an unencrypted Bitwarden JSON export, importable in any Vaultwarden or Bitwarden web vault. */
+  function exportJson() {
+    const otp = totp || require("./totp");
+    const norm = (x) => String(x || "").toUpperCase().replace(/[\s=-]/g, "");
+    const bare = (h) => String(h || "").toLowerCase().replace(/^www\./, "").split(".").slice(-2).join(".");
+    const make = (name, user, pass, uri, totpUri) => ({ id: crypto.randomUUID(), organizationId: null, folderId: null, type: 1, reprompt: 0, name, notes: null, favorite: false, login: { uris: uri ? [{ match: null, uri }] : [], username: user || null, password: pass || null, totp: totpUri || null }, collectionIds: null });
+    const items = vault.exportAll().map((l) => { let h = l.origin; try { h = new URL(l.origin).hostname; } catch { /* keep */ } return make(h, l.user, l.pass, l.origin, null); });
+    for (const m of otp.exportAll()) {
+      const uri = "otpauth://totp/" + encodeURIComponent(m.label || m.host || "Account") + "?secret=" + norm(m.secret) + "&algorithm=" + (m.algo || "SHA1") + "&digits=" + (m.digits || 6) + "&period=" + (m.period || 30);
+      const t = m.host ? items.find((i) => !i.login.totp && i.login.uris.length && bare(new URL(i.login.uris[0].uri).hostname) === bare(m.host)) : null;
+      if (t) t.login.totp = uri; else items.push(make(m.label || m.host || "Authenticator", "", "", m.host ? "https://" + m.host : "", uri));
+    }
+    return JSON.stringify({ encrypted: false, folders: [], items }, null, 2);
+  }
+
+  return { exportJson, login, logout, sync, changed, forget, state: () => ({ connected: connected(), server, email, status, busy }), _crypto: { encrypt, decrypt, stretch } };
 }
 
 let shared = null;
