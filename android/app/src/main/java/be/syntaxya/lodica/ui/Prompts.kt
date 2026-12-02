@@ -266,21 +266,10 @@ object Prompts : PromptDelegate, PermissionDelegate {
 
     override fun onLoginSave(
         s: GeckoSession, req: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSaveOption>,
-    ): GeckoResult<PromptResponse> {
-        val opt = req.options.firstOrNull() ?: return GeckoResult.fromValue(req.dismiss())
-        val v = opt.value
-        // Two-step pages leave Gecko without the username; use the one typed or filled earlier in the tab.
-        val user = v.username.ifBlank { Helper.userFor(s, v.origin) }
-        val r = result()
-        askSave(s, v.origin, user, v.password) { yes ->
-            r.complete(when {
-                !yes -> req.dismiss()
-                user == v.username -> req.confirm(opt)
-                else -> { Vault.save(v.guid, v.origin, v.formActionOrigin, v.httpRealm, user, v.password); be.syntaxya.lodica.engine.Vaultwarden.changed(v.origin, user); req.dismiss() }
-            })
-        }
-        return r
-    }
+    ): GeckoResult<PromptResponse> =
+        // Gecko offers to save the moment the form is sent, before anyone knows the sign-in worked. The page helper judges that
+        // (no password field left on the page that follows) and offers through offerSave, so Gecko's own prompt stays closed.
+        GeckoResult.fromValue(req.dismiss())
 
     private val asking = HashSet<String>()   // host + username with a save prompt open
     private val declined = HashSet<String>() // answered "Not now" this run; don't ask again

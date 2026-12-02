@@ -131,6 +131,16 @@ object Vault : Autocomplete.StorageDelegate {
 
     private fun hostOf(origin: String): String = Uri.parse(origin).host ?: origin
 
+    /** Two logins are the same account when site (ignoring www and the scheme) and username match. */
+    private fun accountKey(origin: String, username: String) = hostOf(origin).lowercase().removePrefix("www.") + "\n" + username.lowercase()
+
+    /** Removes older duplicates of the same account and keeps the most recently used (the list is ordered newest first). */
+    fun dedupe(): GeckoResult<Int> = async(0) { d ->
+        val seen = HashSet<String>(); var removed = 0
+        for (l in query(d, null, null)) if (!seen.add(accountKey(l.origin, l.username))) { d.delete("logins", "guid = ?", arrayOf(l.guid)); removed++ }
+        removed
+    }
+
     private fun query(d: SQLiteDatabase, where: String?, args: Array<String>?): List<SavedLogin> {
         val out = ArrayList<SavedLogin>()
         d.rawQuery(
@@ -179,7 +189,7 @@ object Vault : Autocomplete.StorageDelegate {
         async(Unit) { d ->
             val now = System.currentTimeMillis()
             // Same origin + username replaces the old entry instead of duplicating it.
-            val id = guid ?: query(d, "origin = ? AND username = ?", arrayOf(origin, username)).firstOrNull()?.guid
+            val id = guid ?: query(d, null, null).firstOrNull { accountKey(it.origin, it.username) == accountKey(origin, username) }?.guid
                 ?: UUID.randomUUID().toString()
             val cv = ContentValues().apply {
                 put("guid", id); put("origin", origin); put("form_action", formAction); put("realm", realm)
@@ -203,7 +213,9 @@ object Vault : Autocomplete.StorageDelegate {
         val host = hostOf(origin)
         query(d, null, null).any {
             val h = hostOf(it.origin)
-            (h == host || h.endsWith(".$host") || host.endsWith(".$h")) && it.username == username && it.password == password
+            // A page that hides the username (two-step, email-only) still counts as saved when the password matches.
+            (h == host || h.endsWith(".$host") || host.endsWith(".$h")) && it.password == password &&
+                (it.username == username || username.isBlank() || it.username.isBlank())
         }
     }
 

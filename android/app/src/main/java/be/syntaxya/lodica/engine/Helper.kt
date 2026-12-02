@@ -307,7 +307,7 @@ object Helper {
         // Same login already stored: nothing to offer.
         Vault.all().then<Unit>({ list ->
             val host = Uri.parse(origin).host.orEmpty()
-            val known = list?.any { it.username == user && it.password == pass && Uri.parse(it.origin).host == host } == true
+            val known = list?.any { it.password == pass && (it.username == user || user.isBlank() || it.username.isBlank()) && Relay.baseDomain(Uri.parse(it.origin).host.orEmpty()) == Relay.baseDomain(host) } == true
             if (!known) Prompts.offerSave(s, origin, user, pass)
             GeckoResult.fromValue(Unit)
         }, { Prompts.offerSave(s, origin, user, pass); GeckoResult.fromValue(Unit) })

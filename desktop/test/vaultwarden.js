@@ -72,6 +72,13 @@ const server = http.createServer((q, r) => {
 
   assert.strictEqual(await api.forget('https://github.com', 'octo'), true);
   assert.ok(log.some((x) => x[0] === 'delete' && /\/api\/ciphers\/c1\/delete/.test(x[1])), JSON.stringify(log));
+  // The same account twice on the server: the newest copy is kept locally, the older one goes to the trash.
+  const dup = (id, pass, at) => ({ id, type: 1, deletedDate: null, revisionDate: at, name: wrap('dup.example', uk), login: { username: wrap('u', uk), password: wrap(pass, uk), uris: [{ uri: wrap('https://www.dup.example', uk) }] } });
+  ciphers.push(dup('d1', 'old-copy', '2026-02-01T00:00:00Z'), dup('d2', 'new-copy', '2026-03-01T00:00:00Z'));
+  assert.ok((await api.sync()).ok);
+  assert.ok(log.some((x) => x[0] === 'delete' && /\/d1\/delete/.test(x[1])) && !log.some((x) => x[0] === 'delete' && /\/d2\/delete/.test(x[1])), JSON.stringify(log));
+  assert.strictEqual(local.filter((e) => /dup\.example/.test(e.origin)).length, 1);
+  assert.strictEqual(local.find((e) => /dup\.example/.test(e.origin)).pass, 'new-copy');
   api.logout();
   assert.strictEqual(api.state().connected, false);
 

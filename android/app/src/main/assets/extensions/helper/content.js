@@ -357,9 +357,26 @@
     const key = name + "\n" + pass;
     if (key === sent) return;
     sent = key;
-    connect();
-    if (port) port.postMessage({ type: "creds", origin: location.origin, user: name, pass });
+    deferLogin(name, pass);
   }
+
+  // Offer to save only after the sign-in worked: a wrong password leaves the login form on screen, a good one does not.
+  // The typed login waits in sessionStorage (it survives the redirect to the next page of the same site) and is judged on
+  // the page that follows, or after a few seconds on pages that sign in without navigating.
+  const PENDING = "lodica-login-pending";
+  function pageHasPassword() { return inputs(document, []).some((el) => isPassword(el) && visible(el)); }
+  function deferLogin(name, pass) {
+    try { sessionStorage.setItem(PENDING, JSON.stringify({ name, pass, at: Date.now() })); } catch (e) { return; }
+    setTimeout(settleLogin, 3000);
+  }
+  function settleLogin() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem(PENDING) || "null"); sessionStorage.removeItem(PENDING); } catch (e) { return; }
+    if (!p || Date.now() - p.at > 60000 || pageHasPassword()) return;
+    connect();
+    if (port) port.postMessage({ type: "creds", origin: location.origin, user: p.name, pass: p.pass });
+  }
+  try { if (sessionStorage.getItem(PENDING)) setTimeout(settleLogin, 1500); } catch (e) { /* no storage */ }
 
   function isSubmit(e) {
     for (const el of e.composedPath()) {

@@ -119,7 +119,14 @@ function create(vault, fetchFn = (...a) => fetch(...a)) {
     try {
       const tok = await token();
       const uk = keysOf(Buffer.from(store.loadSecret("vwkey", ""), "base64"));
-      const remote = await fetchAll(tok, uk);
+      let remote = await fetchAll(tok, uk);
+      // The same account twice (same site and username): keep the newest, trash the older server copies and drop older local ones.
+      const acct = (o, u) => { let h = ""; try { h = new URL(o).hostname.toLowerCase().replace(/^www\./, ""); } catch { h = o; } return h + "\n" + String(u || "").toLowerCase(); };
+      const keep = new Map();
+      for (const r of remote.slice().sort((x, y) => y.at - x.at)) { const k = acct(r.origin, r.user); if (keep.has(k)) { await call("PUT", server + "/api/ciphers/" + r.id + "/delete", { body: {}, bearer: tok }).catch(() => {}); } else keep.set(k, r); }
+      remote = [...keep.values()];
+      const seen = new Set();
+      for (const l of vault.exportAll().sort((x, y) => (y.saved || 0) - (x.saved || 0))) { const k = acct(l.origin, l.user); if (seen.has(k)) vault.remove && vault.remove(l.origin, l.user); else seen.add(k); }
       const local = vault.exportAll();
       let pulled = 0, pushed = 0;
       for (const r of remote) {

@@ -180,7 +180,7 @@ object Vaultwarden {
 
     // --- sync ---
 
-    private class Remote(val id: String, val origin: String, val username: String, val password: String, val json: JSONObject, val keys: Keys)
+    private class Remote(val id: String, val origin: String, val username: String, val password: String, val json: JSONObject, val keys: Keys, val at: Long)
 
     private fun originOf(uri: String): String? {
         val u = Uri.parse(if (uri.contains("://")) uri else "https://$uri")
@@ -212,7 +212,7 @@ object Vaultwarden {
             val origin = originOf(uri) ?: continue
             val user = decryptText(login.optString("username"), k).orEmpty()
             val pass = decryptText(login.optString("password"), k).orEmpty()
-            out += Remote(c.getString("id"), origin, user, pass, c, k)
+            out += Remote(c.getString("id"), origin, user, pass, c, k, runCatching { java.time.Instant.parse(c.optString("revisionDate")).toEpochMilli() }.getOrDefault(0L))
         }
         return out
     }
@@ -246,9 +246,15 @@ object Vaultwarden {
                 tok = token(srv)
                 userKey = Keys.of(Base64.decode(Secret.get("vwkey") ?: error("Not logged in"), Base64.DEFAULT))
                 remote = fetch(srv, tok, userKey!!)
+                // The same account twice on the server (same site and username): keep the newest, move the older ones to the trash.
+                val accountOf = { r: Remote -> Uri.parse(r.origin).host.orEmpty().lowercase().removePrefix("www.") + "\n" + r.username.lowercase() }
+                val dups = remote.groupBy(accountOf).values.flatMap { g -> g.sortedByDescending { it.at }.drop(1) }
+                dups.forEach { runCatching { http("PUT", "$srv/api/ciphers/${it.id}/delete", "{}", bearer = tok) } }
+                remote = remote.filter { it !in dups }
             }.exceptionOrNull()?.message
             post {
                 if (err != null) { busy = false; status = err; done(err); return@post }
+                Vault.dedupe() // runs before the read below: the vault works through its jobs in order
                 Vault.all().accept({ local ->
                     val mine = local.orEmpty()
                     val byKey = remote.associateBy { it.origin + "|" + it.username }
