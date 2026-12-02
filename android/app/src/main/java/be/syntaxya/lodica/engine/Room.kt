@@ -63,6 +63,43 @@ object Room {
 
     fun group(name: String) = "grp:" + name.replace(Regex("[^\\w .-]"), "").trim().take(32)
 
+    private var appCtx: Context? = null
+    /** Remembers the app context so every chat request can say who is asking (name + device id): protected groups only answer to members. */
+    fun bind(ctx: Context) { appCtx = ctx.applicationContext ?: ctx }
+    private fun auth(): String { val c = appCtx ?: return ""; return "&name=" + java.net.URLEncoder.encode(name(c), "UTF-8") + "&id=" + deviceId(c) }
+
+    class GroupInfo(val protected: Boolean, val password: Boolean, val inviteOnly: Boolean, val owner: String, val member: Boolean)
+
+    /** Runs a group call on the relay; [done] (main thread) gets the reply or an error text. */
+    private fun groupCall(method: String, path: String, body: JSONObject?, done: (JSONObject?, String?) -> Unit) {
+        Relay.scope.launch {
+            val out: Pair<JSONObject?, String?> = runCatching {
+                val (code, text) = if (body == null) Relay.request(method, path) else Relay.request(method, path, body.toString().toByteArray(), "application/json")
+                val o = runCatching { JSONObject(text) }.getOrNull()
+                if (code == 200 && o != null) o to null else null to (o?.optString("error")?.takeIf { it.isNotEmpty() } ?: if (code == 429) "Slow down a little" else "The server answered $code")
+            }.getOrElse { null to "Could not reach the server" }
+            main.post { done(out.first, out.second) }
+        }
+    }
+    private fun infoOf(o: JSONObject) = GroupInfo(o.optBoolean("protected"), o.optBoolean("password"), o.optBoolean("inviteOnly"), o.optString("owner"), o.optBoolean("member", true))
+
+    fun groupInfo(name: String, done: (GroupInfo?, String?) -> Unit) =
+        groupCall("GET", "/api/chat/group?room=" + java.net.URLEncoder.encode(group(name), "UTF-8") + auth(), null) { o, e -> done(o?.let { infoOf(it) }, e) }
+
+    /** Creates a protected group, or (as its owner) changes it. */
+    fun groupSet(ctx: Context, name: String, password: String?, inviteOnly: Boolean, invite: List<String>, done: (String?) -> Unit) {
+        bind(ctx)
+        val b = JSONObject().put("room", group(name)).put("name", name(ctx)).put("id", deviceId(ctx)).put("inviteOnly", inviteOnly).put("invite", org.json.JSONArray(invite))
+        if (password != null) b.put("password", password)
+        groupCall("POST", "/api/chat/group", b) { _, e -> done(e) }
+    }
+
+    fun groupJoin(ctx: Context, name: String, password: String, done: (String?) -> Unit) {
+        bind(ctx)
+        val b = JSONObject().put("room", group(name)).put("name", name(ctx)).put("id", deviceId(ctx)).apply { if (password.isNotEmpty()) put("password", password) }
+        groupCall("POST", "/api/chat/group/join", b) { _, e -> done(e) }
+    }
+
     private fun clean(n: String) = n.replace(CLEAN, "_").take(32).ifEmpty { "_" }
     // Must match desktop room.js and the relay's room pattern.
     private val CLEAN = Regex("[\\s|\\p{Cntrl}\\u00a0\\u2000-\\u200f\\u2028\\u2029\\ufeff]")
@@ -368,7 +405,7 @@ object Room {
         readSent[r] = id
         Relay.scope.launch {
             runCatching {
-                val b = JSONObject().put("name", name(ctx)).put("room", r).put("id", id).toString().toByteArray()
+                val b = JSONObject().put("name", name(ctx)).put("room", r).put("id", id).put("deviceId", appCtx?.let { deviceId(it) } ?: "").toString().toByteArray()
                 val (code, _) = Relay.request("POST", "/api/chat/read", b, "application/json")
                 if (code != 200) readSent.remove(r)
             }
@@ -380,7 +417,7 @@ object Room {
         val r = room
         Relay.scope.launch {
             runCatching {
-                val (code, body) = Relay.request("GET", "/api/chat/reads?room=" + java.net.URLEncoder.encode(r, "UTF-8"))
+                val (code, body) = Relay.request("GET", "/api/chat/reads?room=" + java.net.URLEncoder.encode(r, "UTF-8") + auth())
                 if (code != 200) return@runCatching
                 val o = JSONObject(body).optJSONObject("reads") ?: return@runCatching
                 val m = o.keys().asSequence().associateWith { o.optLong(it) }
@@ -390,10 +427,11 @@ object Room {
     }
 
     fun discover(ctx: Context) {
+        bind(ctx)
         if (!Relay.available) return
         Relay.scope.launch {
             runCatching {
-                val (code, body) = Relay.request("GET", "/api/chat/rooms")
+                val (code, body) = Relay.request("GET", "/api/chat/rooms?" + auth().drop(1))
                 if (code != 200) return@runCatching
                 val arr = JSONObject(body).optJSONArray("rooms") ?: return@runCatching
                 val me = clean(name(ctx))
@@ -426,7 +464,7 @@ object Room {
     /** True for the current name and any earlier name of this device, so old bubbles stay on the own side. */
     fun isMine(ctx: Context, n: String): Boolean = n == name(ctx) || n in prefs(ctx).getStringSet("pastNames", emptySet())!!
 
-    private fun deviceId(ctx: Context): String {
+    fun deviceId(ctx: Context): String {
         val sp = prefs(ctx)
         return sp.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
             .also { sp.edit().putString("deviceId", it).apply() }
@@ -468,7 +506,7 @@ object Room {
         job = Relay.scope.launch {
             while (isActive) {
                 try {
-                    val rq = if (room.isEmpty()) "" else "&room=" + java.net.URLEncoder.encode(room, "UTF-8")
+                    val rq = (if (room.isEmpty()) "" else "&room=" + java.net.URLEncoder.encode(room, "UTF-8")) + auth()
                     val q = if (last < 0) "?" + rq.drop(1) else "?after=$last&wait=20$rq"
                     val (code, body) = Relay.request("GET", "/api/chat$q", readTimeoutMs = 35_000)
                     if (code != 200) throw java.io.IOException("server answered $code")
@@ -526,13 +564,14 @@ object Room {
 
     /** Sends any messages left from earlier; call when the app or the chat service starts. */
     fun resumeOutbox(ctx: Context) {
+        bind(ctx)
         val app = ctx.applicationContext
         main.post { loadOutbox(app); flush(app) }
     }
 
     /** 0 = sent, 1 = retry later, 2 = refused for good. */
     private fun post(m: RoomMsg): Pair<Int, String?> = try {
-        val b = JSONObject().put("name", m.name).put("text", m.text).put("room", m.room).apply { if (m.re > 0) put("re", m.re); if (m.rt > 0) put("rt", m.rt) }.toString().toByteArray()
+        val b = JSONObject().put("name", m.name).put("id", appCtx?.let { deviceId(it) } ?: "").put("text", m.text).put("room", m.room).apply { if (m.re > 0) put("re", m.re); if (m.rt > 0) put("rt", m.rt) }.toString().toByteArray()
         val (code, _) = Relay.request("POST", "/api/chat", b, "application/json")
         when {
             code == 200 -> 0 to null

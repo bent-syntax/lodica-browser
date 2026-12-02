@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import be.syntaxya.lodica.engine.Room
 import be.syntaxya.lodica.engine.RoomMsg
 import be.syntaxya.lodica.ui.theme.Amber
+import be.syntaxya.lodica.ui.theme.Danger
 import be.syntaxya.lodica.ui.theme.GraphiteHigh
 import be.syntaxya.lodica.ui.theme.GraphiteRaised
 import be.syntaxya.lodica.ui.theme.Mist
@@ -302,10 +303,16 @@ private fun NewChatDialog(onDone: () -> Unit) {
     val ctx = LocalContext.current
     var target by remember { mutableStateOf("") }
     var isGroup by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var inviteOnly by remember { mutableStateOf(false) }
+    val invited = remember { mutableStateListOf<String>() }
+    var error by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber,
         focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh,
     )
+    fun open() { val r = if (isGroup) Room.group(target) else Room.dm(ctx, target); Room.addChat(ctx, r); Room.select(r); onDone() }
     AlertDialog(
         onDismissRequest = onDone,
         containerColor = GraphiteRaised,
@@ -328,24 +335,60 @@ private fun NewChatDialog(onDone: () -> Unit) {
                     }
                 }
                 OutlinedTextField(
-                    target, { target = it.take(32) }, singleLine = true, colors = fieldColors,
+                    target, { target = it.take(32); error = null }, singleLine = true, colors = fieldColors,
                     label = { Text(if (isGroup) "Group name" else "Device name", color = Muted) },
                 )
+                if (isGroup) {
+                    OutlinedTextField(
+                        password, { password = it.take(100); error = null }, singleLine = true, colors = fieldColors,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        label = { Text("Password (optional)", color = Muted) }, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Row(Modifier.fillMaxWidth().clickable { inviteOnly = !inviteOnly }.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Switch(checked = inviteOnly, onCheckedChange = { inviteOnly = it })
+                        Text("Invite only", color = Mist, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    if (Room.users.isNotEmpty()) {
+                        Text("Invite people", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        LazyColumn(Modifier.heightIn(max = 140.dp)) {
+                            items(Room.users.toList(), key = { it }) { u ->
+                                val on = u in invited
+                                Text(
+                                    (if (on) "✓ " else "") + u, color = if (on) Amber else Mist, fontSize = 15.sp,
+                                    modifier = Modifier.fillMaxWidth().clickable { if (on) invited.remove(u) else invited.add(u) }.padding(vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
-                    if (isGroup) "Others join by adding a group with the same name."
+                    if (isGroup) "Without a password or invites, anyone who adds a group with this name can join."
                     else "Pick a user above, or type the name that device shows under \"Your name\".",
                     color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
                 )
+                error?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
         },
         confirmButton = {
             DlgPrimary(
-                enabled = target.isNotBlank(),
+                enabled = target.isNotBlank() && !working,
                 onClick = {
-                    val r = if (isGroup) Room.group(target) else Room.dm(ctx, target)
-                    Room.addChat(ctx, r); Room.select(r); onDone()
+                    if (!isGroup) { open(); return@DlgPrimary }
+                    working = true; error = null
+                    Room.bind(ctx)
+                    // New or open group with options: create it. Locked group you are not in: join it. Otherwise just open it.
+                    Room.groupInfo(target) { info, err ->
+                        val fail = { e: String? -> working = false; if (e == null) open() else error = e }
+                        when {
+                            err != null -> { working = false; error = err }
+                            info!!.protected && !info.member -> Room.groupJoin(ctx, target, password, fail)
+                            (!info.protected && (password.isNotEmpty() || inviteOnly)) || (info.protected && info.member && (password.isNotEmpty() || invited.isNotEmpty())) ->
+                                Room.groupSet(ctx, target, password.ifEmpty { null }, inviteOnly, invited.toList(), fail)
+                            else -> fail(null)
+                        }
+                    }
                 },
-            ) { Text("Open") }
+            ) { Text(if (working) "Opening…" else "Open") }
         },
         dismissButton = { DlgSecondary(onDone) { Text("Cancel") } },
     )

@@ -15,7 +15,10 @@ const cleanJs = n => String(n || "").replace(/[\s|\u0000-\u001f\u007f-\u009f\u00
 const OS_NAME = { linux: "linux", win32: "windows", darwin: "macos" }[process.platform] || "other";
 const roomQJs = r => (r ? "&room=" + encodeURIComponent(r) : "");
 const clean = rs ? n => rs("room:clean", { name: String(n || "") }) : cleanJs;
-const roomQ = rs ? r => rs("room:query", { room: String(r || "") }) : roomQJs;
+const roomQBase = rs ? r => rs("room:query", { room: String(r || "") }) : roomQJs;
+/** Every chat request also says who is asking (name + device id): protected groups only answer to their members. */
+const roomQ = r => roomQBase(r) + authQ();
+const authQ = () => "&name=" + encodeURIComponent(state.name || "") + "&id=" + deviceId();
 
 /** Remembers every name this device has used, so older messages stay "mine" (under the name they were sent with) after a rename. */
 function rememberName(n) {
@@ -72,7 +75,7 @@ async function markRead() {
   if (!running || !top || readSent[room] === top || !attended()) return;
   readSent[room] = top;
   try {
-    const [status] = await relay.request("POST", "/api/chat/read", 10000, { name: state.name, room, id: top });
+    const [status] = await relay.request("POST", "/api/chat/read", 10000, { name: state.name, room, id: top, deviceId: deviceId() });
     if (status !== 200) readSent[room] = 0;
   } catch { readSent[room] = 0; }
 }
@@ -84,7 +87,7 @@ async function peers() {
   const list = await onlineUsers(true);
   let reads = {};
   try {
-    const [status, body] = await relay.request("GET", "/api/chat/reads" + (room ? "?room=" + encodeURIComponent(room) : "?room="), 10000);
+    const [status, body] = await relay.request("GET", "/api/chat/reads" + (room ? "?room=" + encodeURIComponent(room) : "?room=") + authQ(), 10000);
     if (status === 200) reads = JSON.parse(body).reads || {};
   } catch {}
   if (room !== state.room) return;
@@ -178,7 +181,7 @@ function select(r) {
 /** Private chats others have started with this device's name. */
 async function discover() {
   try {
-    const [status, body] = await relay.request("GET", "/api/chat/rooms", 15000);
+    const [status, body] = await relay.request("GET", "/api/chat/rooms?" + authQ().slice(1), 15000);
     if (status !== 200) return state;
     const me = clean(state.name);
     for (const x of JSON.parse(body).rooms || []) if (x.room.startsWith("dm:") && x.room.slice(3).split("|").includes(me)) addChat(x.room);
@@ -342,7 +345,7 @@ function saveOutbox() { store.save("roomOutbox", () => outbox); syncPending(); c
 /** POSTs one message. Resolves { ok } on success, { retry } for a down server, { error } for a refusal that retrying cannot fix. */
 async function post(m) {
   try {
-    const [status] = await relay.request("POST", "/api/chat", 15000, { name: m.name, text: m.text, room: m.room, re: m.re, rt: m.rt });
+    const [status] = await relay.request("POST", "/api/chat", 15000, { name: m.name, id: deviceId(), text: m.text, room: m.room, re: m.re, rt: m.rt });
     if (status === 200) return { ok: true };
     if (status === 429) return { retry: true, error: "Slow down a little" };
     if (status >= 500 || status === 408) return { retry: true, error: "Server answered " + status };
@@ -501,4 +504,20 @@ function watch(onGroup) {
   setInterval(tick, 60 * 1000);
 }
 
-module.exports = { _js: { clean: cleanJs, roomQ: roomQJs, isMine: isMineJs, dm: dmJs, group: groupJs, label: labelJs }, state, events, start, stop, send, upload, fetchFile, safeName, setName, setFace, characterOut, adoptCharacter, typing, select, addChat, removeChat, dm, group, label, discover, users, watch, unreadState };
+// --- Protected groups: password and/or invite-only (see relay/src/chat.js) ---
+async function groupCall(method, path, body) {
+  try {
+    const [status, text] = await relay.request(method, path, 15000, body);
+    let o = {}; try { o = JSON.parse(text); } catch { /* not json */ }
+    if (status === 200) return o;
+    return { ok: false, error: o.error || (status === 429 ? "Slow down a little" : "The server answered " + status) };
+  } catch { return { ok: false, error: "Could not reach the server" }; }
+}
+/** { protected, password, inviteOnly, owner, member } for a group name, or { ok: false, error }. */
+function groupInfo(name) { const r = groupJs(name); return groupCall("GET", "/api/chat/group?room=" + encodeURIComponent(r) + authQ()); }
+/** Creates a protected group, or (as its owner) changes it. opts: { password?, inviteOnly?, invite?: [names], remove?: [names] }. */
+function groupSet(name, opts) { return groupCall("POST", "/api/chat/group", { room: groupJs(name), name: state.name, id: deviceId(), ...opts }); }
+function groupJoin(name, password) { return groupCall("POST", "/api/chat/group/join", { room: groupJs(name), name: state.name, id: deviceId(), password: password || undefined }); }
+function groupLeave(name) { return groupCall("POST", "/api/chat/group/leave", { room: groupJs(name), name: state.name, id: deviceId() }); }
+
+module.exports = { groupInfo, groupSet, groupJoin, groupLeave, _js: { clean: cleanJs, roomQ: roomQJs, isMine: isMineJs, dm: dmJs, group: groupJs, label: labelJs }, state, events, start, stop, send, upload, fetchFile, safeName, setName, setFace, characterOut, adoptCharacter, typing, select, addChat, removeChat, dm, group, label, discover, users, watch, unreadState };

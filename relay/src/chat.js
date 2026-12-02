@@ -10,11 +10,18 @@ const { cleanArt } = require('./faceart');
 //   POST /api/chat/face  { name, art, hands, bubble }      -> set this device's costume SVG, the hands that grip the typing bar and the thinking bubble ("" clears, a missing key keeps); users carry `face`, `art`, `hands`, `bubble`
 //   GET  /api/chat/users?...&typing=1                      -> marks the device as typing for a few seconds; users carry `typing`
 //   GET  /api/chat/rooms                                  -> [{room, at, count}] for the non-default rooms
+//   GET  /api/chat/group?room=grp:x&name=&id=             -> { protected, password, inviteOnly, owner, member }
+//   POST /api/chat/group { room, name, id, password?, inviteOnly?, invite?, remove? } -> creates a protected group, or the owner changes it
+//   POST /api/chat/group/join { room, name, id, password? } / POST /api/chat/group/leave { room, name, id }
+//   A protected group answers only to members, who prove who they are with the chat name and the device id it was claimed with
+//   (`name` and `id` on GET /api/chat, /rooms and /reads, `id` on POST /api/chat, `deviceId` on POST /read). It needs the password,
+//   an invite, or both, as its owner chose. Groups without a record stay open.
 // A room is just a label: "" is the shared server room, "dm:<a>|<b>" a private chat between two device
 // names and "grp:<name>" a group. Rooms separate conversations; they are not access control, because every
 // device of a server holds the same token.
 const chatfile = require('./chatfile');
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { cfg } = require('./config');
 const MAX_LOG = 2000;
@@ -32,6 +39,7 @@ const waiters = new Set();
 const rate = new Map();
 const seen = new Map(); // device name -> last time it was seen in chat
 const osOf = new Map(); // device name -> operating system label last reported
+const groups = new Map(); // room -> { owner, salt, hash, inviteOnly, members:Set(key), invited:Set(key) }: groups with a password and/or an invite list
 const reads = new Map(); // room -> Map(name -> id of the last message that device has read)
 const openAt = new Map(); // device name -> last time it polled with the chat open
 const ONLINE = 30e3; // a device that polled with the chat open within this window counts as online
@@ -58,6 +66,7 @@ function save() {
   const snap = {
     v: 1, seq, log, seen: entries(seen), osOf: entries(osOf), faceOf: entries(faceOf), artOf: entries(artOf), handsOf: entries(handsOf), bubbleOf: entries(bubbleOf),
     reads: [...reads].map(([room, m]) => [room, entries(m)]),
+    groups: [...groups].map(([room, g]) => [room, { owner: g.owner, salt: g.salt, hash: g.hash, inviteOnly: g.inviteOnly, members: [...g.members], invited: [...g.invited] }]),
   };
   try {
     const tmp = STORE + '.tmp';
@@ -83,6 +92,9 @@ function load() {
   prune();
   const fill = (map, list) => { for (const e of Array.isArray(list) ? list : []) if (Array.isArray(e) && typeof e[0] === 'string') map.set(e[0], e[1]); };
   fill(seen, s.seen); fill(osOf, s.osOf); fill(faceOf, s.faceOf); fill(artOf, s.artOf); fill(handsOf, s.handsOf); fill(bubbleOf, s.bubbleOf);
+  for (const [room, g] of Array.isArray(s.groups) ? s.groups : []) {
+    if (typeof room === 'string' && g && typeof g.owner === 'string') groups.set(room, { owner: g.owner, salt: g.salt || '', hash: g.hash || '', inviteOnly: !!g.inviteOnly, members: new Set(g.members || []), invited: new Set(g.invited || []) });
+  }
   for (const [room, list] of Array.isArray(s.reads) ? s.reads : []) {
     if (typeof room !== 'string') continue;
     const m = new Map(); fill(m, list); reads.set(room, m);
@@ -128,6 +140,7 @@ function get(req, res, url, h) {
   const wait = Math.min(WAIT_MAX, Math.max(0, Number(q.get('wait')) || 0));
   const room = cleanRoom(q.get('room'));
   if (!room && q.get('room')) return h.sendText(req, res, 400, 'bad room');
+  if (!canAccess(room, q.get('name'), q.get('id'))) return h.sendJson(req, res, 403, { error: 'locked' });
   // First call (no cursor): the recent history so a new client has context.
   if (after === null) {
     return h.sendJson(req, res, 200, { messages: since(-1, room).slice(-50), last: seq });
@@ -168,6 +181,7 @@ async function post(req, res, ip, h) {
   // A room that is named but invalid must fail loudly: falling back to the main room would leak a private message.
   const room = cleanRoom(b?.room);
   if (badRoom(b?.room)) return h.sendText(req, res, 400, 'bad room');
+  if (!canAccess(room, b?.name, b?.id)) return h.sendJson(req, res, 403, { error: 'locked' });
   const msg = { id: ++seq, name, text, at: Date.now(), room };
   // A reaction is a short message that points at another message id; clients fold it into that message.
   if (Number.isInteger(b?.re) && b.re > 0 && [...text].length <= 8) msg.re = b.re;
@@ -182,16 +196,23 @@ async function post(req, res, ip, h) {
 }
 
 /** GET /api/chat/rooms: the private and group rooms that currently hold messages. */
-function rooms(req, res, h) {
+function rooms(req, res, h, url) {
   prune();
   const by = new Map();
   for (const m of log) {
     if (!m.room) continue;
+    if (!canAccess(m.room, url && url.searchParams.get('name'), url && url.searchParams.get('id'))) continue; // other people's locked groups stay hidden
     const r = by.get(m.room) || { room: m.room, at: 0, count: 0 };
     r.at = m.at; r.count++;
     by.set(m.room, r);
   }
-  h.sendJson(req, res, 200, { rooms: [...by.values()] });
+  // A group you belong to is listed even while it is empty, with its lock state.
+  if (url) for (const [room, g] of groups) {
+    if (!canAccess(room, url.searchParams.get('name'), url.searchParams.get('id'))) continue;
+    const r = by.get(room) || { room, at: 0, count: 0 };
+    by.set(room, r);
+  }
+  h.sendJson(req, res, 200, { rooms: [...by.values()].map((r) => groups.has(r.room) ? { ...r, locked: true, owner: groups.get(r.room).owner } : r) });
 }
 
 /** GET /api/chat/users: device names seen in chat during the last week. A `name` query counts as presence. */
@@ -208,6 +229,107 @@ function users(req, res, url, h) {
   for (const [n, at] of seen) if (now - at > SEEN_TTL) forget(n);
   const list = [...seen].map(([name, at]) => ({ name, at, os: osOf.get(name) || 'other', face: faceOf.get(name) || '', art: artOf.get(name) || '', hands: handsOf.get(name) || '', bubble: bubbleOf.get(name) || '', online: now - (openAt.get(name) || 0) < ONLINE, typing: now - (typingAt.get(name) || 0) < TYPING })).sort((a, b) => b.at - a.at);
   h.sendJson(req, res, 200, { users: list });
+}
+
+
+// --- Groups with a password and/or an invite list ---
+// A group is protected once someone creates it with `POST /api/chat/group`. Protected groups only answer to a device that proved who it is
+// (its chat name plus the device id it claimed the name with) and that is a member. A group without such a record stays open, as before.
+const nkey = (n) => String(n || '').replace(/\s+/g, '_').toLowerCase();
+const verified = (name, id) => {
+  const c = claims.get(nkey(name));
+  return !!c && typeof id === 'string' && c.id === id;
+};
+function canAccess(room, name, id) {
+  const g = room && groups.get(room);
+  if (!g) return true;
+  return verified(name, id) && g.members.has(nkey(name));
+}
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), Buffer.from(salt, 'hex'), 32).toString('hex');
+const pwOk = (g, pw) => !g.hash || (typeof pw === 'string' && pw.length > 0 && crypto.timingSafeEqual(Buffer.from(hashPw(pw, g.salt), 'hex'), Buffer.from(g.hash, 'hex')));
+const failures = new Map(); // room|name -> { n, until }: wrong group passwords, so one cannot be guessed
+const groupInfo = (room, g, member) => ({ ok: true, room, protected: !!g, password: !!(g && g.hash), inviteOnly: !!(g && g.inviteOnly), owner: g ? g.owner : '', member, members: g && member ? [...g.members] : undefined, invited: g && member && nkey(g.owner) && g.owner ? [...g.invited] : undefined });
+
+async function groupBody(req, res, h) {
+  try { return JSON.parse((await h.readBody(req, 4 * 1024)).toString('utf8')); }
+  catch (e) { h.sendText(req, res, e.status || 400, 'bad body', { Connection: 'close' }); return null; }
+}
+const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, NAME_MAX) : '');
+
+/** GET /api/chat/group?room=&name=&id= : whether the group is protected and how, and the member list for members. */
+function groupGet(req, res, url, h) {
+  const room = cleanRoom(url.searchParams.get('room'));
+  if (!room.startsWith('grp:')) return h.sendText(req, res, 400, 'bad room');
+  const g = groups.get(room);
+  const name = cleanName(url.searchParams.get('name'));
+  h.sendJson(req, res, 200, groupInfo(room, g, !g || canAccess(room, name, url.searchParams.get('id'))));
+}
+
+/**
+ * POST /api/chat/group { room, name, id, password?, inviteOnly?, invite?: [names] }: creates a protected group, or lets its owner change it.
+ * password "" removes the password; inviteOnly makes joining need an invite; `invite` adds names to the invite list. A room that already
+ * holds open messages cannot be turned into a protected one by a newcomer.
+ */
+async function groupSet(req, res, ip, h) {
+  if (!allowed(ip)) return h.sendText(req, res, 429, 'slow down', { 'Retry-After': '10' });
+  const b = await groupBody(req, res, h); if (!b) return;
+  const room = cleanRoom(b.room), name = cleanName(b.name);
+  if (!room.startsWith('grp:') || !name) return h.sendText(req, res, 400, 'bad room or name');
+  if (!verified(name, b.id)) return h.sendJson(req, res, 403, { error: 'unknown device' });
+  let g = groups.get(room);
+  if (!g) {
+    if (log.some((m) => m.room === room)) return h.sendJson(req, res, 409, { error: 'group name already in use' });
+    g = { owner: name, salt: '', hash: '', inviteOnly: false, members: new Set([nkey(name)]), invited: new Set() };
+    groups.set(room, g);
+  } else if (nkey(g.owner) !== nkey(name)) return h.sendJson(req, res, 403, { error: 'only the owner can change this group' });
+  if (typeof b.password === 'string') {
+    if (b.password === '') { g.salt = ''; g.hash = ''; }
+    else if (b.password.length >= 4 && b.password.length <= 100) { g.salt = crypto.randomBytes(16).toString('hex'); g.hash = hashPw(b.password, g.salt); }
+    else return h.sendJson(req, res, 400, { error: 'the password needs 4 to 100 characters' });
+  }
+  if (typeof b.inviteOnly === 'boolean') g.inviteOnly = b.inviteOnly;
+  for (const n of Array.isArray(b.invite) ? b.invite.slice(0, 50) : []) { const k = nkey(cleanName(n)); if (k) g.invited.add(k); }
+  for (const n of Array.isArray(b.remove) ? b.remove.slice(0, 50) : []) { const k = nkey(cleanName(n)); if (k && k !== nkey(g.owner)) { g.invited.delete(k); g.members.delete(k); } }
+  if (!g.hash && !g.inviteOnly && g.invited.size === 0 && g.members.size <= 1) groups.delete(room); // nothing left to protect
+  dirty();
+  wake();
+  h.sendJson(req, res, 200, groupInfo(room, groups.get(room), true));
+}
+
+/** POST /api/chat/group/join { room, name, id, password? }: becomes a member when invited (if invite-only) and the password is right (if any). */
+async function groupJoin(req, res, ip, h) {
+  if (!allowed(ip)) return h.sendText(req, res, 429, 'slow down', { 'Retry-After': '10' });
+  const b = await groupBody(req, res, h); if (!b) return;
+  const room = cleanRoom(b.room), name = cleanName(b.name);
+  if (!room.startsWith('grp:') || !name) return h.sendText(req, res, 400, 'bad room or name');
+  if (!verified(name, b.id)) return h.sendJson(req, res, 403, { error: 'unknown device' });
+  const g = groups.get(room);
+  if (!g) return h.sendJson(req, res, 200, groupInfo(room, null, true));
+  const k = nkey(name);
+  if (g.members.has(k)) return h.sendJson(req, res, 200, groupInfo(room, g, true));
+  const fk = room + '|' + k, f = failures.get(fk);
+  if (f && f.until > Date.now()) return h.sendJson(req, res, 429, { error: 'too many wrong passwords, try again later' });
+  if (g.inviteOnly && !g.invited.has(k)) return h.sendJson(req, res, 403, { error: 'this group is invite only' });
+  if (!pwOk(g, b.password)) {
+    const n = (f ? f.n : 0) + 1;
+    failures.set(fk, { n, until: n >= 5 ? Date.now() + 5 * 60e3 : 0 });
+    if (failures.size > 2000) failures.clear();
+    return h.sendJson(req, res, 403, { error: 'wrong password' });
+  }
+  failures.delete(fk);
+  g.members.add(k); g.invited.delete(k);
+  dirty();
+  h.sendJson(req, res, 200, groupInfo(room, g, true));
+}
+
+/** POST /api/chat/group/leave { room, name, id }: leaves a protected group (the owner stays). */
+async function groupLeave(req, res, ip, h) {
+  const b = await groupBody(req, res, h); if (!b) return;
+  const room = cleanRoom(b.room), name = cleanName(b.name);
+  const g = groups.get(room);
+  if (!g || !verified(name, b.id)) return h.sendJson(req, res, 200, { ok: true });
+  if (nkey(g.owner) !== nkey(name)) { g.members.delete(nkey(name)); dirty(); }
+  h.sendJson(req, res, 200, { ok: true });
 }
 
 const claims = new Map(); // lowercase name -> { id, at }: which device owns a chat name
@@ -238,6 +360,7 @@ async function read(req, res, h) {
   const name = (typeof b?.name === 'string' ? b.name.replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, NAME_MAX) : '');
   const room = cleanRoom(b?.room);
   if (!name || badRoom(b?.room)) return h.sendText(req, res, 400, 'bad name or room');
+  if (!canAccess(room, name, b?.deviceId)) return h.sendJson(req, res, 403, { error: 'locked' }); // `id` here is the message id; the device id travels as deviceId
   if (!Number.isInteger(b?.id) || b.id < 0) return h.sendText(req, res, 400, 'bad id');
   b.id = Math.min(b.id, seq); // a client that outlived a relay restart still counts as having read everything
   touch(name);
@@ -270,13 +393,14 @@ function readsOf(req, res, url, h) {
   const rawRoom = url.searchParams.get('room') || '';
   const room = cleanRoom(rawRoom);
   if (!room && rawRoom) return h.sendText(req, res, 400, 'bad room');
+  if (!canAccess(room, url.searchParams.get('name'), url.searchParams.get('id'))) return h.sendJson(req, res, 403, { error: 'locked' });
   h.sendJson(req, res, 200, { reads: Object.fromEntries(reads.get(room) || []) });
 }
 
 /** Test hook. */
 function reset() {
   claims.clear();
-  chatfile.reset(); seq = 0; log.length = 0; rate.clear(); seen.clear(); osOf.clear(); faceOf.clear(); openAt.clear(); artOf.clear(); handsOf.clear(); bubbleOf.clear(); typingAt.clear(); reads.clear(); for (const w of [...waiters]) w.done([]); }
+  chatfile.reset(); seq = 0; log.length = 0; rate.clear(); groups.clear(); failures.clear(); seen.clear(); osOf.clear(); faceOf.clear(); openAt.clear(); artOf.clear(); handsOf.clear(); bubbleOf.clear(); typingAt.clear(); reads.clear(); for (const w of [...waiters]) w.done([]); }
 
 /** POST /api/chat/file: an attachment, announced to the room as a normal message that carries `file`. */
 async function postFile(req, res, ip, url, h) {
@@ -300,4 +424,4 @@ async function postFile(req, res, ip, url, h) {
   h.sendJson(req, res, 200, msg);
 }
 
-module.exports = { get, post, postFile, rooms, users, claim, read, readsOf, face, reset, load, save };
+module.exports = { get, post, postFile, rooms, users, claim, read, readsOf, face, reset, load, save, groupGet, groupSet, groupJoin, groupLeave };

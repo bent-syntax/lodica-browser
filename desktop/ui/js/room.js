@@ -282,28 +282,50 @@ function roomNew() {
   const kind = h("select", { class: "field" }, h("option", { value: "dm", text: "Private" }), h("option", { value: "group", text: "Group" }));
   const target = h("input", { class: "field", maxlength: "32", placeholder: "Device or group name" });
   const done = () => { L.form.remove(); L.form = null; };
-  const open = () => {
+  // Group options: a password and/or an invite list. Empty = an open group, as before.
+  const pw = h("input", { class: "field", type: "password", maxlength: "100", placeholder: "Group password (optional)", "aria-label": "Group password" });
+  const inviteOnly = h("input", { type: "checkbox", id: "grp-invite-only" });
+  const invited = new Set();
+  const inviteBox = h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
+  const err = h("div", { style: "color:var(--danger);font-size:12px" });
+  const groupOpts = h("div", { style: "display:none;flex-direction:column;gap:6px" }, pw,
+    h("label", { style: "display:flex;gap:6px;align-items:center;font-size:13px" }, inviteOnly, h("span", { text: "Invite only: only the people I pick can join" })), inviteBox);
+  const open = async () => {
     const t = target.value.trim(); if (!t) return;
+    err.textContent = "";
+    if (kind.value === "group") {
+      const info = await inv("room.groupInfo", t);
+      let r = null;
+      if (info && info.ok === false) { err.textContent = info.error || "Could not check the group"; return; }
+      if (info && info.protected && !info.member) r = await inv("room.groupJoin", t, pw.value);
+      else if ((!info || !info.protected) && (pw.value || inviteOnly.checked)) r = await inv("room.groupSet", t, { password: pw.value || undefined, inviteOnly: inviteOnly.checked, invite: [...invited] });
+      else if (info && info.protected && info.member && (pw.value || inviteOnly.checked || invited.size)) r = await inv("room.groupSet", t, { password: pw.value ? pw.value : undefined, inviteOnly: inviteOnly.checked, invite: [...invited] });
+      if (r && r.ok === false) { err.textContent = r.error || "Could not open the group"; return; }
+    }
     done();
     inv("room.open", kind.value, t).then((s) => { if (s) { ROOM.state = s; roomRender(); } });
   };
   target.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); if (e.key === "Escape") done(); });
   const go = h("button", { class: "btn primary", text: "Open" }); go.addEventListener("click", open);
   const pick = h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
-  const showPick = () => { pick.style.display = kind.value === "dm" && pick.childNodes.length ? "flex" : "none"; };
+  const showPick = () => { pick.style.display = kind.value === "dm" && pick.childNodes.length ? "flex" : "none"; groupOpts.style.display = kind.value === "group" ? "flex" : "none"; };
   kind.addEventListener("change", showPick);
   inv("room.users").then((list) => {
     for (const n of list || []) {
       const b = h("button", { class: "btn", text: n, title: "Chat with " + n });
       b.addEventListener("click", () => { target.value = n; open(); });
       pick.append(b);
+      // The same people can be invited to a group: tap a name to toggle it.
+      const gb = h("button", { class: "btn", text: n, title: "Invite " + n, "aria-pressed": "false" });
+      gb.addEventListener("click", () => { if (invited.has(n)) { invited.delete(n); gb.setAttribute("aria-pressed", "false"); gb.style.outline = ""; } else { invited.add(n); gb.setAttribute("aria-pressed", "true"); gb.style.outline = "2px solid var(--amber)"; } });
+      inviteBox.append(gb);
     }
     showPick();
   });
   showPick();
   L.form = h("div", { style: "padding:0 12px 6px;display:flex;flex-direction:column;gap:6px" },
-    h("div", { style: "color:var(--muted);font-size:12px", text: "Pick a user, or type a device or group name." }), pick,
-    h("div", { style: "display:flex;gap:6px" }, kind, target, go));
+    h("div", { style: "color:var(--muted);font-size:12px", text: "Pick a user, or type a device or group name. For a group you can add a password and invite people." }), pick,
+    h("div", { style: "display:flex;gap:6px" }, kind, target, go), groupOpts, err);
   L.tabs.after(L.form);
   target.focus();
 }

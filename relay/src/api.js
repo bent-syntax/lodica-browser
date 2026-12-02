@@ -552,7 +552,19 @@ async function route(req, res) {
   if (p === '/api/chat/rooms') {
     if (m !== 'GET') return not('GET, HEAD');
     if (!authed(req, res)) return;
-    return chat.rooms(req, res, { sendJson, sendText, readBody });
+    return chat.rooms(req, res, { sendJson, sendText, readBody }, url);
+  }
+  if (p === '/api/chat/group') {
+    if (m !== 'GET' && m !== 'POST') return not('GET, HEAD, POST');
+    if (!authed(req, res)) return;
+    const h = { sendJson, sendText, readBody };
+    return m === 'GET' ? chat.groupGet(req, res, url, h) : chat.groupSet(req, res, clientIp(req), h);
+  }
+  if (p === '/api/chat/group/join' || p === '/api/chat/group/leave') {
+    if (m !== 'POST') return not('POST');
+    if (!authed(req, res)) return;
+    const h = { sendJson, sendText, readBody };
+    return p.endsWith('/join') ? chat.groupJoin(req, res, clientIp(req), h) : chat.groupLeave(req, res, clientIp(req), h);
   }
   if (p === '/api/chat/users') {
     if (m !== 'GET') return not('GET, HEAD');

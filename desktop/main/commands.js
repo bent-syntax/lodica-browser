@@ -550,6 +550,10 @@ function init(deps) {
   on("room.remove", r => room.removeChat(str(r)));
   on("room.discover", () => room.discover());
   on("room.users", () => room.users());
+  on("room.groupInfo", (name) => room.groupInfo(str(name)));
+  on("room.groupSet", (name, opts) => room.groupSet(str(name), { password: typeof opts?.password === "string" ? opts.password : undefined, inviteOnly: typeof opts?.inviteOnly === "boolean" ? opts.inviteOnly : undefined, invite: Array.isArray(opts?.invite) ? opts.invite.map(str).slice(0, 50) : undefined, remove: Array.isArray(opts?.remove) ? opts.remove.map(str).slice(0, 50) : undefined }));
+  on("room.groupJoin", (name, password) => room.groupJoin(str(name), str(password)));
+  on("room.groupLeave", (name) => room.groupLeave(str(name)));
   on("notebook.list", () => require("./notebook").list());
   on("notebook.get", (id) => require("./notebook").get(str(id)));
   on("notebook.create", () => require("./notebook").create());
