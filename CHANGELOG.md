@@ -2,6 +2,15 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.8 (versionCode 308)
+
+- Opening a PDF from your files (Open with Lodica) now loads and shows it.
+- Server chat keeps messages 30 days instead of 24 hours, and renamed devices no longer linger as ghost users.
+- The tour dims everything except the part it explains and moves on only after you try it.
+- Address bar: no more letter flicker when holding at the edge of a long link.
+- Settings search keeps your results when you go back from a result and lists every setting when the empty field is focused.
+- Page dark mode is now a single card with previews.
+
 ## 1.22.7 (versionCode 307)
 
 - Address bar: the shield button is gone (use the lock for site protection); editing shows just the field and a close button.

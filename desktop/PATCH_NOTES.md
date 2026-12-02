@@ -1,3 +1,7 @@
+## 1.22.8
+
+- Server chat keeps messages 30 days instead of 24 hours.
+
 ## 1.22.7
 
 - Maintenance release; the Android app has the fixes.
