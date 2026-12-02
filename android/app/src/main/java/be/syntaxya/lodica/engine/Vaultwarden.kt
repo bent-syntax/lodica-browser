@@ -228,7 +228,10 @@ object Vaultwarden {
             .put("login", JSONObject().put("username", encrypt(l.username, userKey)).put("password", encrypt(l.password, userKey)).put("totp", JSONObject.NULL)
                 .put("uris", JSONArray().put(JSONObject().put("uri", encrypt(l.origin, userKey)).put("match", JSONObject.NULL))))
         val r = http("POST", "$srv/api/ciphers", body.toString(), bearer = tok)
-        if (r.code !in 200..299) error("Could not save $host (${r.code}): ${r.body.replace(Regex("\\s+"), " ").take(400)}. Your server rejected the item. Use Export as Bitwarden file instead.")
+        if (r.code !in 200..299) {
+            val ver = runCatching { http("GET", "$srv/api/config").json().optString("version") }.getOrDefault("")
+            error("Could not save $host (${r.code}): ${r.body.replace(Regex("\\s+"), " ").take(400)}. Server version ${ver.ifEmpty { "unknown" }}. Your server rejected the item. Use Export as Bitwarden file instead.")
+        }
     }
 
     private fun update(srv: String, tok: String, r: Remote, l: SavedLogin) {

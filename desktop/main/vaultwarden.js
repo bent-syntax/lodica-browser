@@ -148,7 +148,7 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
         const host = new URL(l.origin).hostname;
         const body = { type: 1, folderId: null, organizationId: null, name: encrypt(host, uk), notes: null, favorite: false, reprompt: 0, fields: [], passwordHistory: [], login: { username: encrypt(l.user || "", uk), password: encrypt(l.pass, uk), totp: null, uris: [{ uri: encrypt(l.origin, uk), match: null }] } };
         const c = await call("POST", server + "/api/ciphers", { body, bearer: tok });
-        if (c.code < 200 || c.code > 299) throw new Error("Could not save " + host + " (" + c.code + "): " + String(c.text || "").replace(/\s+/g, " ").slice(0, 400) + ". Your server rejected the item. Use Export as Bitwarden file instead.");
+        if (c.code < 200 || c.code > 299) { const cfg = await call("GET", server + "/api/config").catch(() => null); throw new Error("Could not save " + host + " (" + c.code + "): " + String(c.text || "").replace(/\s+/g, " ").slice(0, 400) + ". Server version " + ((cfg && cfg.json && cfg.json.version) || "unknown") + ". Your server rejected the item. Use Export as Bitwarden file instead."); }
         pushed++;
       }
       // Authenticator keys ride along in the login item's one-time-code field (an otpauth:// link or a bare base32 secret).

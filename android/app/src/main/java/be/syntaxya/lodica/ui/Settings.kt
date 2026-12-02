@@ -1710,6 +1710,21 @@ fun PasswordsScreen() {
     var filter by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<SavedLogin?>(null) }
     val logins = remember { mutableStateListOf<SavedLogin>() }
+    // Export: an unencrypted Bitwarden JSON file that imports in any Vaultwarden or Bitwarden web vault. The picker sends the app
+    // to the background, which relocks this screen and removes the row, so the launcher lives here where it stays registered.
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) Thread {
+            // Everything runs here, off the main thread: a failure anywhere is shown instead of leaving an empty file behind.
+            val msg = runCatching {
+                val logins = Vault.all().poll(15000).orEmpty()
+                val totps = Vault.totpAll().poll(15000).orEmpty()
+                val json = be.syntaxya.lodica.engine.Vaultwarden.exportJson(logins, totps)
+                ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                "Saved ${logins.size} logins and ${totps.size} authenticator keys. The file holds plain-text passwords: import it, then delete it."
+            }.getOrElse { "Could not save the file: ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
 
     // Keep secrets out of screenshots, the recents thumbnail and screen recordings.
     DisposableEffect(Unit) {
@@ -1758,7 +1773,7 @@ fun PasswordsScreen() {
             return@Column
         }
 
-        VaultwardenRow { Vault.all().accept({ list -> logins.clear(); logins.addAll(list.orEmpty()) }, { _ -> }) }
+        VaultwardenRow(onExport = { export.launch("lodica-bitwarden-export.json") }) { Vault.all().accept({ list -> logins.clear(); logins.addAll(list.orEmpty()) }, { _ -> }) }
         FilterField(filter, "Search logins") { filter = it }
         val shown = logins.filter {
             filter.isBlank() || it.origin.contains(filter, true) || it.username.contains(filter, true)
@@ -1786,26 +1801,12 @@ fun PasswordsScreen() {
 
 /** Vaultwarden login and sync, shown above the saved logins. [reload] re-reads the local list after a sync. */
 @Composable
-private fun VaultwardenRow(reload: () -> Unit) {
+private fun VaultwardenRow(onExport: () -> Unit, reload: () -> Unit) {
     val vw = be.syntaxya.lodica.engine.Vaultwarden
     val ctx = LocalContext.current
     var dialog by remember { mutableStateOf(false) }
     LinkRow(if (vw.connected) "Vaultwarden: ${vw.email}" else "Connect Vaultwarden", if (vw.connected) Mist else Amber) { dialog = true }
-    // Export: an unencrypted Bitwarden JSON file that imports in any Vaultwarden or Bitwarden web vault.
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) Thread {
-            // Everything runs here, off the main thread: a failure anywhere is shown instead of leaving an empty file behind.
-            val msg = runCatching {
-                val logins = Vault.all().poll(15000).orEmpty()
-                val totps = Vault.totpAll().poll(15000).orEmpty()
-                val json = vw.exportJson(logins, totps)
-                ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
-                "Saved ${logins.size} logins and ${totps.size} authenticator keys. The file holds plain-text passwords: import it, then delete it."
-            }.getOrElse { "Could not save the file: ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}" }
-            android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
-        }.start()
-    }
-    LinkRow("Export as Bitwarden file (.json)") { export.launch("lodica-bitwarden-export.json") }
+    LinkRow("Export as Bitwarden file (.json)") { onExport() }
     if (vw.status.isNotBlank() && vw.connected) Text(vw.status, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
     if (!dialog) return
     val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh)
