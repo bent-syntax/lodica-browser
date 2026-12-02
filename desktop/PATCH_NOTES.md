@@ -1,3 +1,8 @@
+## 1.22.10
+
+- Passwords: authenticator keys now sync with Vaultwarden too (stored in the login's one-time-code field).
+- Passwords: duplicate logins for the same site and username are merged and the most recent is kept, here and on your Vaultwarden.
+
 ## 1.22.9
 
 - Passwords: connect your own Vaultwarden (or Bitwarden) server in Passwords and your logins sync both ways. Accounts using Argon2 key derivation are not supported yet.
