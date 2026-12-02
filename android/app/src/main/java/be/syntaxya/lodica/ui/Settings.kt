@@ -1793,15 +1793,17 @@ private fun VaultwardenRow(reload: () -> Unit) {
     LinkRow(if (vw.connected) "Vaultwarden: ${vw.email}" else "Connect Vaultwarden", if (vw.connected) Mist else Amber) { dialog = true }
     // Export: an unencrypted Bitwarden JSON file that imports in any Vaultwarden or Bitwarden web vault.
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) Vault.all().accept({ ll -> Vault.totpAll().accept({ tl ->
-            val json = vw.exportJson(ll.orEmpty(), tl.orEmpty())
-            Thread {
-                val ok = runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) } }.isSuccess
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    Toast.makeText(ctx, if (ok) "Saved. It holds plain-text passwords: import it, then delete it." else "Could not save the file", Toast.LENGTH_LONG).show()
-                }
-            }.start()
-        }, { _ -> }) }, { _ -> })
+        if (uri != null) Thread {
+            // Everything runs here, off the main thread: a failure anywhere is shown instead of leaving an empty file behind.
+            val msg = runCatching {
+                val logins = Vault.all().poll(15000).orEmpty()
+                val totps = Vault.totpAll().poll(15000).orEmpty()
+                val json = vw.exportJson(logins, totps)
+                ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                "Saved ${logins.size} logins and ${totps.size} authenticator keys. The file holds plain-text passwords: import it, then delete it."
+            }.getOrElse { "Could not save the file: ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
+        }.start()
     }
     LinkRow("Export as Bitwarden file (.json)") { export.launch("lodica-bitwarden-export.json") }
     if (vw.status.isNotBlank() && vw.connected) Text(vw.status, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
