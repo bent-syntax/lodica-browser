@@ -1,3 +1,7 @@
+## 1.22.6
+
+- Desktop: notes and server chat no longer block the page while open (you can keep browsing), and they stay on top when Settings is open.
+
 ## 1.22.5
 
 - Maintenance release; the Android app has the fix.

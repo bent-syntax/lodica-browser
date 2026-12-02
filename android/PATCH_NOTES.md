@@ -1,3 +1,7 @@
+## 1.22.6
+
+- Maintenance release; the desktop app has the fix.
+
 ## 1.22.5
 
 - Address bar: long-press and drag now uses the normal system text selection (handles, magnifier, Cut/Copy/Paste/Translate), matching Chrome. It works anywhere in the text, not only at the edges.

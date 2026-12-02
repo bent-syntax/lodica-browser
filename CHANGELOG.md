@@ -2,6 +2,10 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.6 (versionCode 306)
+
+- Desktop: notes and server chat no longer block the page while open (you can keep browsing), and they stay on top when Settings is open.
+
 ## 1.22.5 (versionCode 305)
 
 - Android: the address bar's long-press-and-drag is now the plain system text-selection gesture (the real handles, magnifier and Cut/Copy/Paste/Translate menu), the same as Chrome's, instead of a custom edge-only drag. It also works from anywhere in the text, not just the edges.
