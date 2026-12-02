@@ -2,6 +2,15 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.12 (versionCode 312)
+
+- Android: Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.
+- Android: Vaultwarden: saving a login to the server sends a fuller item, and an error now includes the server's reply.
+- Android: Add-ons: on an addons.mozilla.org page an Install into Lodica button installs the add-on.
+- Desktop: Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.
+- Desktop: Vaultwarden: saving a login to the server sends a fuller item, and an error now includes the server's reply.
+- Desktop: Chrome Web Store: the Add to Chrome button becomes Install into Lodica and installs the extension here.
+
 ## 1.22.11 (versionCode 311)
 
 - Passwords: new Export to Vaultwarden button sends all your logins and authenticator keys to your Vaultwarden (push only; your copy wins).

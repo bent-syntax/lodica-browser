@@ -1,3 +1,9 @@
+## 1.22.12
+
+- Passwords: Export now saves a Bitwarden .json file (logins and authenticator keys) you can import in Vaultwarden or Bitwarden. It holds plain-text passwords: delete it after importing.
+- Vaultwarden: saving a login to the server sends a fuller item, and an error now includes the server's reply.
+- Chrome Web Store: the Add to Chrome button becomes Install into Lodica and installs the extension here.
+
 ## 1.22.11
 
 - Passwords: new Export to Vaultwarden button sends all your logins and authenticator keys to your Vaultwarden (push only; your copy wins).
