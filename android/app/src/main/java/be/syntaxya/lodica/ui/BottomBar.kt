@@ -172,7 +172,7 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Shield(tab)
+        // Protection toggle lives in the site sheet (lock icon), so the bar stays Chrome-clean.
         Row(
             Modifier.weight(1f).height(44.dp)
                 .graphicsLayer { translationX = drag; alpha = 1f - (kotlin.math.abs(drag) / (threshold * 3)).coerceAtMost(0.5f) }
@@ -260,40 +260,6 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
         }
         TabCount(tab)
         IconButton(onClick = { Ui.menuOpen = true }) { Icon(LodicaIcons.MoreVertical, "Menu", tint = Mist) }
-    }
-}
-
-@Composable
-private fun Shield(tab: Tab?) {
-    val ctx = LocalContext.current
-    val trusted = tab?.trusted == true
-    val on = Engine.ublock != null && !trusted
-    Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = tab != null) {
-            val t = tab ?: return@clickable
-            val msg = when {
-                !TabManager.toggleTrust(t) -> "Wait for the page to load"
-                t.trusted -> "Protection off for ${t.host}"
-                else -> "Protection back on for ${t.host}"
-            }
-            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (trusted) LodicaIcons.ShieldOff else LodicaIcons.Shield,
-            if (trusted) "Protection off for this site" else "Protection on. Tap to trust this site",
-            tint = if (on) Amber else Muted, modifier = Modifier.size(22.dp),
-        )
-        val n = tab?.blocked ?: 0
-        if (n > 0 && !trusted) {
-            Text(
-                if (n > 99) "99+" else "$n",
-                color = OnAmber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 2.dp)
-                    .background(Amber, RoundedCornerShape(50)).padding(horizontal = 4.dp),
-            )
-        }
     }
 }
 
