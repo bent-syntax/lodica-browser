@@ -48,7 +48,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,7 +64,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -298,6 +302,19 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
+    // Scrubbing: sliding a finger along the URL moves the caret at once; holding near an edge keeps panning that way.
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    var edge by remember { mutableIntStateOf(0) }
+    val cur by rememberUpdatedState(query)
+    val curOnQuery by rememberUpdatedState(onQuery)
+    LaunchedEffect(edge) {
+        while (edge != 0) {
+            val q = cur
+            val at = (q.selection.end + edge).coerceIn(0, q.text.length)
+            if (at != q.selection.end || !q.selection.collapsed) curOnQuery(q.copy(selection = TextRange(at)))
+            kotlinx.coroutines.delay(32)
+        }
+    }
     LaunchedEffect(Unit) {
         focus.requestFocus()
         // Show the keyboard explicitly: the focus request alone can leave it hidden when the bar is opened from a widget or shortcut.
@@ -311,13 +328,54 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Graphite).padding(horizontal = 14.dp),
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Graphite)
+                // Initial pass: a horizontal slide is claimed before the field's own long-press selection sees it; taps pass through.
+                .pointerInput(Unit) {
+                    val edgePx = 36.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var moved = 0f
+                        var scrubbing = false
+                        var acc = 0f
+                        var base = 0
+                        while (true) {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            val dx = ch.positionChange().x
+                            if (!scrubbing) {
+                                moved += dx
+                                if (kotlin.math.abs(moved) > viewConfiguration.touchSlop) {
+                                    scrubbing = true; acc = moved; base = cur.selection.end
+                                }
+                            } else acc += dx
+                            if (scrubbing) {
+                                ch.consume()
+                                val len = cur.text.length
+                                val charW = ((layout?.size?.width ?: 0).toFloat() / len.coerceAtLeast(1)).coerceAtLeast(6f)
+                                val at = (base + (acc / charW).toInt()).coerceIn(0, len)
+                                if (at != cur.selection.end || !cur.selection.collapsed) curOnQuery(cur.copy(selection = TextRange(at)))
+                                // Near an edge the pan continues on its own; sliding back inside stops it.
+                                edge = when {
+                                    ch.position.x < edgePx -> -1
+                                    ch.position.x > size.width - edgePx -> 1
+                                    else -> 0
+                                }
+                                // Edge panning moves the caret itself, so rebase the finger offset onto it.
+                                if (edge != 0) { base = cur.selection.end; acc = 0f }
+                            }
+                        }
+                        edge = 0
+                    }
+                }
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
                 value = query,
                 onValueChange = { onQuery(selectPathOnWordPick(query, it)) },
                 singleLine = true,
+                onTextLayout = { layout = it },
                 textStyle = TextStyle(color = Mist, fontSize = 15.sp),
                 cursorBrush = SolidColor(Amber),
                 keyboardOptions = KeyboardOptions(
