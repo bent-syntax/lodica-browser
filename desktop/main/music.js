@@ -68,8 +68,14 @@ function lineAt(lines, seconds) {
 }
 
 let ctx = null, timer = null, interval = 4000;
-const state = { on: false, track: null, lines: [], index: -1, source: "", position: 0, playing: false, error: "" };
-let trackKey = "", since = 0, busy = false;
+const state = { on: false, track: null, lines: [], index: -1, source: "", position: 0, playing: false, paused: false, error: "" };
+let trackKey = "", since = 0, busy = false, lastReal = null;
+const POSITION_JS = `(()=>{const e=document.querySelector('[data-testid="playback-position"]');return e?e.textContent.trim():null})()`;
+/** "1:23" or "1:02:03" -> seconds; anything else (including null) -> null. */
+function clockSeconds(v) {
+  const m = /^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})$/.exec(String(v == null ? "" : v).trim());
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : null;
+}
 
 function emit() {
   if (!ctx || !ctx.ui) return;
@@ -129,7 +135,9 @@ async function tick() {
   const tab = spotifyTab();
   const wc = tab && ctx.tabs.wcOf(tab);
   let title = "";
-  try { if (wc && !wc.isDestroyed()) title = String(await wc.executeJavaScript("document.title", true) || "").slice(0, 300); } catch {}
+  // No user-gesture flag and a time limit: a page that stops answering must never hold the poll (or the player) up.
+  const ask = (code) => Promise.race([wc.executeJavaScript(code), new Promise((r) => setTimeout(() => r(null), 3000))]);
+  try { if (wc && !wc.isDestroyed()) title = String(await ask("document.title") || "").slice(0, 300); } catch {}
   const track = parseTrack(title);
   state.playing = !!track;
   if (!track) {
@@ -143,7 +151,12 @@ async function tick() {
     busy = true;
     try { await loadLyrics(track, key); } finally { busy = false; }
   }
-  state.position = Math.max(0, Math.floor((ctx.now() - since) / 1000));
+  // The real playback position from the player's own clock; the wall clock only when the page does not show one.
+  let real = null;
+  try { if (wc && !wc.isDestroyed()) real = clockSeconds(await ask(POSITION_JS)); } catch {}
+  state.position = real != null ? real : Math.max(0, Math.floor((ctx.now() - since) / 1000));
+  state.paused = real != null && real === lastReal; // the clock stood still since the last poll: paused or stalled
+  lastReal = real;
   state.index = lineAt(state.lines, state.position);
   emit();
 }
@@ -174,4 +187,4 @@ function init({ tabs, ui, prefs, fetch, interval: ms = 4000, now = Date.now } = 
 function stop() { if (timer) clearInterval(timer); timer = null; }
 function current() { return { ...state, lines: state.lines.slice(0, 80) }; }
 
-module.exports = { init, stop, play, current, setOn, tick, parseTrack, spotifyUrl, parseLrc, pickLyrics, lineAt };
+module.exports = { clockSeconds, init, stop, play, current, setOn, tick, parseTrack, spotifyUrl, parseLrc, pickLyrics, lineAt };
