@@ -82,7 +82,7 @@ fun TourHost() {
         acted = true
     }
     // Put the browser back the way the next step expects it.
-    val next = {
+    val next: () -> Unit = {
         Ui.editing = false; Ui.menuOpen = false
         if (Ui.screen == Screen.Tabs) Ui.screen = Screen.Browser
         if (step == TOUR_STEPS.lastIndex) finish() else step++
