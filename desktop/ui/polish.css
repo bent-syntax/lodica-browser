@@ -453,3 +453,11 @@ body.keep.bt.ov #banner{top:calc(var(--bar-h,44px) + 6px)}
 /* docked panel stays above Settings; Settings makes room beside it */
 .layer.nb-dock{z-index:5}
 body.docked .layer.settings-tab:not(.nb-dock){right:360px}
+
+/* tour: the toolbar stays live; the control being explained is lit by a ring and a big shadow that dims everything else */
+.layer.tour-layer{top:0!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;background:none;pointer-events:none}
+.tour-spot{position:fixed;border:2px solid var(--amber);border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.6);pointer-events:none;transition:left .2s,top .2s,width .2s,height .2s;z-index:1}
+.tour-card{position:fixed;z-index:2;pointer-events:auto;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px}
+.tour-card h3{margin:0;font-size:15px;font-weight:600;color:var(--text)}
+.tour-card p{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
+.tour-card .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}

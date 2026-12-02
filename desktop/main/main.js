@@ -181,7 +181,23 @@ function servePdf(req, u) {
 // A PDF that loaded once stays readable while its tab is open: after a session expiry the same address answers with a
 // login page, so a later fetch that is not a PDF is served from the copy kept here (shortcut: 20 files in memory).
 const pdfKeep = new Map();
+/** A whole PDF as 200, or the asked part as 206 with its Content-Range (pdf.js reads big files in pieces). */
+function pdfBytes(buf, range) {
+  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
+  const m = /bytes=(\d*)-(\d*)/.exec(range || "");
+  if (!m) return new Response(buf, { headers: h });
+  const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], buf.length - 1) : buf.length - 1;
+  if (a > b || a >= buf.length) return new Response("Range not satisfiable", { status: 416, headers: { ...h, "Content-Range": `bytes */${buf.length}` } });
+  return new Response(buf.subarray(a, b + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${b}/${buf.length}` } });
+}
+
 async function fetchPdf(target, headers, range) {
+  // A local file: file:// answers a Range request with the asked bytes but status 200 and no Content-Range, which pdf.js reads as the
+  // whole file, so any PDF over its first chunk arrived cut off and showed nothing. Read the file and answer ranges properly.
+  if (/^file:/i.test(target)) {
+    try { return pdfBytes(await fs.promises.readFile(require("url").fileURLToPath(target)), range); }
+    catch { return new Response("Not found", { status: 404 }); }
+  }
   const kept = pdfKeep.get(target);
   const res = await net.fetch(target, { headers }).catch(() => null);
   const type = res ? res.headers.get("content-type") || "" : "";
@@ -198,11 +214,7 @@ async function fetchPdf(target, headers, range) {
     return new Response(buf, { status: res.status, headers: h });
   }
   if (!kept) return res || new Response("Not found", { status: 502 });
-  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
-  const m = /bytes=(\d*)-(\d*)/.exec(range || "");
-  if (!m) return new Response(kept, { headers: h });
-  const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], kept.length - 1) : kept.length - 1;
-  return new Response(kept.subarray(a, b + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${a}-${b}/${kept.length}` } });
+  return pdfBytes(kept, range);
 }
 
 function registerProtocol(ses) {
