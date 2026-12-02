@@ -2,6 +2,12 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.9 (versionCode 309)
+
+- Android: Passwords: connect your own Vaultwarden (or Bitwarden) server in Passwords and your logins sync both ways. Accounts using Argon2 key derivation are not supported yet.
+- Desktop: Passwords: connect your own Vaultwarden (or Bitwarden) server in Passwords and your logins sync both ways. Accounts using Argon2 key derivation are not supported yet.
+- Desktop: Host Wi-Fi and Pair by QR in the Phone screen panel (own hotspot for networks that isolate devices).
+
 ## 1.22.8 (versionCode 308)
 
 - Opening a PDF from your files (Open with Lodica) now loads and shows it.

@@ -1,3 +1,8 @@
+## 1.22.9
+
+- Passwords: connect your own Vaultwarden (or Bitwarden) server in Passwords and your logins sync both ways. Accounts using Argon2 key derivation are not supported yet.
+- Phone screen: Host Wi-Fi makes the computer start its own hotspot with a Wi-Fi QR for the phone, and Pair by QR pairs the phone over it. For networks that block devices from seeing each other, like school Wi-Fi.
+
 ## 1.22.8
 
 - Server chat keeps messages 30 days instead of 24 hours.

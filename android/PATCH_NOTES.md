@@ -1,3 +1,7 @@
+## 1.22.9
+
+- Passwords: connect your own Vaultwarden (or Bitwarden) server in Passwords and your logins sync both ways. Accounts using Argon2 key derivation are not supported yet.
+
 ## 1.22.8
 
 - Opening a PDF from your files (Open with Lodica) now loads and shows it.
