@@ -71,7 +71,7 @@ fun TourHost() {
     if (!Ui.tourOpen) return
     var step by remember { mutableIntStateOf(0) }
     var acted by remember { mutableStateOf(false) }
-    val finish = { Prefs.updateTourDone(true); Ui.tourOpen = false }
+    val finish: () -> Unit = { Prefs.updateTourDone(true); Ui.tourOpen = false }
     BackHandler(enabled = true) { finish() }
     val s = TOUR_STEPS[step]
     val ai = be.syntaxya.lodica.engine.Ai.connected
@@ -126,7 +126,7 @@ fun TourHost() {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DlgSecondary(onClick = { if (waiting || info) { if (step > 0) { step--; Ui.editing = false } else finish() } else finish() }, Modifier.weight(1f)) {
+                DlgSecondary(onClick = { if ((waiting || info) && step > 0) { step--; Ui.editing = false } else { finish() } }, Modifier.weight(1f)) {
                     Text(if (!waiting && !info) "Skip" else if (step > 0) "Back" else "Skip")
                 }
                 // Steps with an action only get Next once the user did it.
