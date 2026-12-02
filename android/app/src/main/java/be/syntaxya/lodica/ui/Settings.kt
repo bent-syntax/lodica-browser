@@ -1758,6 +1758,7 @@ fun PasswordsScreen() {
             return@Column
         }
 
+        VaultwardenRow { Vault.all().accept({ list -> logins.clear(); logins.addAll(list.orEmpty()) }, { _ -> }) }
         FilterField(filter, "Search logins") { filter = it }
         val shown = logins.filter {
             filter.isBlank() || it.origin.contains(filter, true) || it.username.contains(filter, true)
@@ -1777,9 +1778,60 @@ fun PasswordsScreen() {
 
     pendingDelete?.let { l ->
         ConfirmDialog(Confirm("Delete login?", "${l.username} on ${l.origin.removePrefix("https://")}") {
+            be.syntaxya.lodica.engine.Vaultwarden.forget(l.origin, l.username)
             Vault.delete(l.guid).accept({ _ -> logins.removeAll { it.guid == l.guid } }, { _ -> })
         }) { pendingDelete = null }
     }
+}
+
+/** Vaultwarden login and sync, shown above the saved logins. [reload] re-reads the local list after a sync. */
+@Composable
+private fun VaultwardenRow(reload: () -> Unit) {
+    val vw = be.syntaxya.lodica.engine.Vaultwarden
+    var dialog by remember { mutableStateOf(false) }
+    LinkRow(if (vw.connected) "Vaultwarden: ${vw.email}" else "Connect Vaultwarden", if (vw.connected) Mist else Amber) { dialog = true }
+    if (vw.status.isNotBlank() && vw.connected) Text(vw.status, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
+    if (!dialog) return
+    val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh)
+    if (vw.connected) {
+        AlertDialog(
+            onDismissRequest = { dialog = false },
+            containerColor = GraphiteRaised, titleContentColor = Mist, textContentColor = Muted,
+            title = { Text("Vaultwarden") },
+            text = { Text("Logged in as ${vw.email} on ${vw.server}. Saved logins sync both ways; the master password is never stored on this phone.", fontSize = 13.sp) },
+            confirmButton = { DlgPrimary(onClick = { vw.syncNow { reload() }; dialog = false }) { Text(if (vw.busy) "Syncing…" else "Sync now") } },
+            dismissButton = { DlgSecondary(onClick = { vw.logout(); dialog = false }) { Text("Log out") } },
+        )
+        return
+    }
+    var addr by remember { mutableStateOf(vw.server) }
+    var mail by remember { mutableStateOf(vw.email) }
+    var pw by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { dialog = false },
+        containerColor = GraphiteRaised, titleContentColor = Mist, textContentColor = Muted,
+        title = { Text("Connect Vaultwarden") },
+        text = {
+            Column {
+                Text("Your own Vaultwarden or Bitwarden server. Your logins stay in Lodica's encrypted vault and sync with the server.", fontSize = 13.sp)
+                OutlinedTextField(addr, { addr = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, placeholder = { Text("https://vault.example.com", color = Muted) }, colors = colors)
+                OutlinedTextField(mail, { mail = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, placeholder = { Text("Email", color = Muted) }, colors = colors)
+                OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, placeholder = { Text("Master password", color = Muted) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), colors = colors)
+                OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, placeholder = { Text("Two-step code (if you use one)", color = Muted) }, colors = colors)
+                err?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = { DlgPrimary(onClick = {
+            if (working) return@DlgPrimary
+            working = true; err = null
+            vw.login(addr, mail, pw, code) { e -> working = false; if (e == null) { dialog = false; reload() } else err = e }
+        }) { Text(if (working) "Logging in…" else "Log in") } },
+        dismissButton = { DlgSecondary(onClick = { dialog = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable

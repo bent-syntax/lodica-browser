@@ -276,7 +276,7 @@ object Prompts : PromptDelegate, PermissionDelegate {
             r.complete(when {
                 !yes -> req.dismiss()
                 user == v.username -> req.confirm(opt)
-                else -> { Vault.save(v.guid, v.origin, v.formActionOrigin, v.httpRealm, user, v.password); req.dismiss() }
+                else -> { Vault.save(v.guid, v.origin, v.formActionOrigin, v.httpRealm, user, v.password); be.syntaxya.lodica.engine.Vaultwarden.changed(v.origin, user); req.dismiss() }
             })
         }
         return r
@@ -308,7 +308,7 @@ object Prompts : PromptDelegate, PermissionDelegate {
 
     /** A login the helper saw being sent that Gecko may not offer to save (script logins, aliases). */
     fun offerSave(s: GeckoSession, origin: String, user: String, pass: String) =
-        askSave(s, origin, user, pass) { yes -> if (yes) Vault.save(null, origin, null, null, user, pass) }
+        askSave(s, origin, user, pass) { yes -> if (yes) { Vault.save(null, origin, null, null, user, pass); be.syntaxya.lodica.engine.Vaultwarden.changed(origin, user) } }
 
     // --- site permissions ---
 

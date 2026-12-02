@@ -163,6 +163,7 @@ object Vault : Autocomplete.StorageDelegate {
 
     override fun onLoginSave(login: Autocomplete.LoginEntry) {
         save(login.guid, login.origin, login.formActionOrigin, login.httpRealm, login.username, login.password)
+        Vaultwarden.changed(login.origin, login.username)
     }
 
     override fun onLoginUsed(login: Autocomplete.LoginEntry, usedFields: Int) {
