@@ -2,6 +2,10 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.11 (versionCode 311)
+
+- Passwords: new Export to Vaultwarden button sends all your logins and authenticator keys to your Vaultwarden (push only; your copy wins).
+
 ## 1.22.10 (versionCode 310)
 
 - Passwords: authenticator keys now sync with Vaultwarden too (stored in the login's one-time-code field).

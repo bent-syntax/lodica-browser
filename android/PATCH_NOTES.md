@@ -1,3 +1,7 @@
+## 1.22.11
+
+- Passwords: new Export to Vaultwarden button sends all your logins and authenticator keys to your Vaultwarden (push only; your copy wins).
+
 ## 1.22.10
 
 - Passwords: authenticator keys now sync with Vaultwarden too (stored in the login's one-time-code field).
