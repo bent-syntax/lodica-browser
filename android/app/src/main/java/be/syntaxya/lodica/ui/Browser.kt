@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -194,9 +195,13 @@ private fun BrowserScreen() {
     val full = TabManager.fullscreen
     var query by remember { mutableStateOf(TextFieldValue()) }
 
+    // The keyboard closing resizes the page and fires scroll events; they must not slide the bar down.
+    var editEnded by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Ui.editing, Ui.finding) { if (!Ui.editing && !Ui.finding) editEnded = System.currentTimeMillis() }
     DisposableEffect(Unit) {
         TabManager.onScroll = { dy, y ->
-            Ui.barOffset = if (Ui.barHidden) Ui.barHeight else if (y <= 0 || Ui.editing || Ui.finding || !Prefs.gestureBarHide) 0f else (Ui.barOffset + dy).coerceIn(0f, Ui.barHeight)
+            val settling = System.currentTimeMillis() - editEnded < 700
+            Ui.barOffset = if (Ui.barHidden) Ui.barHeight else if (y <= 0 || Ui.editing || Ui.finding || settling || !Prefs.gestureBarHide) 0f else (Ui.barOffset + dy).coerceIn(0f, Ui.barHeight)
         }
         onDispose { TabManager.onScroll = null }
     }

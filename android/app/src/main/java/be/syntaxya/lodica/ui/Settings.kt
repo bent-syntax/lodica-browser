@@ -632,7 +632,7 @@ fun SettingsScreen() {
                 SwitchRow("Frame time overlay", "Shows fps and slow frames on pages", Diag.overlay) { Diag.enableOverlay(it) }
             }
             var notes by remember { mutableStateOf(false) }
-            LinkRow("Take the tour") { Ui.tourOpen = true }
+            LinkRow("Take the tour") { Ui.screen = Screen.Browser; Ui.tourOpen = true }
             LinkRow("What's new") { notes = true }
             if (notes) {
                 val text = remember {

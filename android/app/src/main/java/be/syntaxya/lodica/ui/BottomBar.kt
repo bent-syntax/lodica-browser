@@ -310,7 +310,6 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { Ui.editing = false }) { Icon(LodicaIcons.Back, "Cancel", tint = Mist) }
         Box(
             Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Graphite).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
@@ -353,24 +352,10 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                 },
             )
         }
-        if (Ai.connected) {
-            IconButton(onClick = {
-                Ui.screen = Screen.Browser; be.syntaxya.lodica.engine.AiAgent.open = true; be.syntaxya.lodica.engine.AiAgent.minimized = false; Ui.editing = false
-            }) {
-                Icon(LodicaIcons.Ai, "AI assistant", tint = Amber)
-            }
+        // Like Chrome: just the field and one close button. It clears the text first, then closes the bar.
+        IconButton(onClick = { if (query.text.isNotEmpty()) onQuery(TextFieldValue()) else Ui.editing = false }) {
+            Icon(LodicaIcons.Close, "Close", tint = Mist)
         }
-        if (query.text.isNotEmpty()) {
-            if (query.text.length > 28) {
-                // Long links need no manual scrolling: jump the text marker to the end.
-                IconButton(onClick = { onQuery(query.copy(selection = TextRange(query.text.length))); focus.requestFocus() }) {
-                    Icon(LodicaIcons.Forward, "Cursor to end", tint = Muted)
-                }
-            }
-            IconButton(onClick = { onQuery(TextFieldValue()) }) { Icon(LodicaIcons.Close, "Clear", tint = Muted) }
-        }
-        // Tab switching stays reachable while typing.
-        TabCount(TabManager.current)
     }
 }
 

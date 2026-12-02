@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,33 +39,47 @@ import be.syntaxya.lodica.ui.theme.Mist
 import be.syntaxya.lodica.ui.theme.Muted
 import be.syntaxya.lodica.ui.theme.Amber
 
-private data class TourStep(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val body: String)
+private enum class TourTarget { Bar, Tabs, Menu, None }
+
+private data class TourStep(val target: TourTarget, val title: String, val body: String)
 
 private val TOUR_STEPS = listOf(
-    TourStep(LodicaIcons.Search, "Search or type an address", "Tap the bar at the bottom, type a search or a web address, then press Go on the keyboard."),
-    TourStep(LodicaIcons.Tabs, "Tabs", "Open as many tabs as you like. The count button opens the tab switcher."),
-    TourStep(LodicaIcons.Shield, "Built-in protection", "Ads and trackers are blocked everywhere. The shield in the address bar turns that off for the site you are on."),
-    TourStep(LodicaIcons.Ai, "Ask AI", "Link your own AI in Settings to ask about the page you are on, right from the toolbar."),
-    TourStep(LodicaIcons.Settings, "Make it yours", "Themes, dark mode, search words and more live in Settings. You can take this tour again there any time."),
+    TourStep(TourTarget.Bar, "Search or type an address", "This is the address bar. Tap it, type a search or a web address, then press Go on the keyboard."),
+    TourStep(TourTarget.Tabs, "Tabs", "The count button opens the tab switcher. Open as many tabs as you like."),
+    TourStep(TourTarget.Menu, "Menu", "Settings, history, downloads and more are in this menu. Tap the lock in the address bar to turn protection off for a site."),
+    TourStep(TourTarget.None, "Built-in protection", "Ads and trackers are blocked everywhere. Link your own AI in Settings to ask about the page you are on."),
+    TourStep(TourTarget.None, "Make it yours", "Themes, dark mode, search words and more live in Settings. You can take this tour again there any time."),
 )
 
-/** First-run walkthrough. Shown once for a brand-new profile; Settings > About > Take the tour replays it. */
+/** First-run walkthrough over the real browser: a ring marks where each thing is. Settings > About > Take the tour replays it. */
 @Composable
 fun TourHost() {
     if (!Ui.tourOpen) return
     var step by remember { mutableIntStateOf(0) }
     val finish = { Prefs.updateTourDone(true); Ui.tourOpen = false }
     BackHandler(enabled = true) { finish() }
-    Box(Modifier.fillMaxSize().background(Graphite), contentAlignment = Alignment.Center) {
+    val s = TOUR_STEPS[step]
+    val ai = be.syntaxya.lodica.engine.Ai.connected
+    val ring = Modifier.border(2.dp, Amber, RoundedCornerShape(12.dp))
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)).pointerInput(Unit) { detectTapGestures { } }) {
+        // The bar row is 56dp tall at the bottom; offsets follow its layout: menu 48, tab count 44 + 6, [AI 48], new tab 48.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(56.dp)) {
+            when (s.target) {
+                TourTarget.Bar -> Box(Modifier.align(Alignment.CenterStart).padding(start = 6.dp, end = (6 + 48 + 50 + 48 + (if (ai) 48 else 0)).dp).fillMaxWidth().height(46.dp).then(ring))
+                TourTarget.Tabs -> Box(Modifier.align(Alignment.CenterEnd).padding(end = 54.dp).size(44.dp).then(ring))
+                TourTarget.Menu -> Box(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(48.dp).then(ring))
+                TourTarget.None -> {}
+            }
+        }
         Column(
-            Modifier.fillMaxWidth().padding(24.dp).background(GraphiteRaised, RoundedCornerShape(12.dp))
+            Modifier.align(if (s.target == TourTarget.None) Alignment.Center else Alignment.BottomCenter)
+                .fillMaxWidth().padding(24.dp).padding(bottom = if (s.target == TourTarget.None) 0.dp else 72.dp)
+                .navigationBarsPadding()
+                .background(GraphiteRaised, RoundedCornerShape(12.dp))
                 .border(1.dp, Line, RoundedCornerShape(12.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Kite(26.dp, tail = false)
-            val s = TOUR_STEPS[step]
-            Icon(s.icon, null, tint = Amber, modifier = Modifier.size(56.dp))
             Text(s.title, color = Mist, fontSize = 20.sp, textAlign = TextAlign.Center)
             Text(s.body, color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
