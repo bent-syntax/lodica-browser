@@ -1,3 +1,7 @@
+## 1.22.5
+
+- Address bar: long-press and drag now uses the normal system text selection (handles, magnifier, Cut/Copy/Paste/Translate), matching Chrome. It works anywhere in the text, not only at the edges.
+
 ## 1.22.4
 
 - Settings: dark mode is one choice now: light, system default or forced dark. Pages follow a system theme change too.

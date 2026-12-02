@@ -2,6 +2,10 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.5 (versionCode 305)
+
+- Android: the address bar's long-press-and-drag is now the plain system text-selection gesture (the real handles, magnifier and Cut/Copy/Paste/Translate menu), the same as Chrome's, instead of a custom edge-only drag. It also works from anywhere in the text, not just the edges.
+
 ## 1.22.4 (versionCode 304)
 
 - Desktop: Spotify and other DRM sites play in the browser again (the app now ships with Widevine).

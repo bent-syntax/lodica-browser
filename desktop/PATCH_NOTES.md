@@ -1,3 +1,7 @@
+## 1.22.5
+
+- Maintenance release; the Android app has the fix.
+
 ## 1.22.4
 
 - Desktop: Spotify and other DRM sites play in the browser again (the app now ships with Widevine).
