@@ -378,6 +378,13 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
+            // Android's own caret handle (the teardrop under the cursor) is hidden: it moved the caret but never panned the text at the edges.
+            // Sliding a finger on the field scrubs instead, with edge panning (below). Handles for a real selection stay visible.
+            val handleColors = androidx.compose.foundation.text.selection.TextSelectionColors(
+                handleColor = if (query.selection.collapsed) androidx.compose.ui.graphics.Color.Transparent else Amber,
+                backgroundColor = Amber.copy(alpha = 0.3f),
+            )
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.text.selection.LocalTextSelectionColors provides handleColors) {
             BasicTextField(
                 value = query,
                 onValueChange = { onQuery(selectPathOnWordPick(query, it)) },
@@ -416,6 +423,7 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
                     }
                 },
             )
+            }
         }
         // Like Chrome: just the field and one close button. It clears the text first, then closes the bar.
         IconButton(onClick = { if (query.text.isNotEmpty()) onQuery(TextFieldValue()) else Ui.editing = false }) {

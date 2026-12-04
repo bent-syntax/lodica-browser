@@ -242,7 +242,13 @@ function wireSg() {
     if (!rows[sgSel].querySelector("small")) q$.value = rows[sgSel].firstChild.textContent;
   });
 $("f").addEventListener("pointerdown", (e) => { if (e.target !== q$ && document.activeElement === q$) e.preventDefault(); });
-  q$.addEventListener("blur", () => setTimeout(closeSg, 150));
+  // Pressing a suggestion must not take focus from the box: the blur used to close the list after 150 ms, so a click that was held a
+  // little longer (or a touch) lost its target and nothing opened.
+  let sgDown = false;
+  $("sg").addEventListener("pointerdown", (e) => { sgDown = true; e.preventDefault(); });
+  $("sg").addEventListener("mousedown", (e) => e.preventDefault());
+  document.addEventListener("pointerup", () => { setTimeout(() => { sgDown = false; }, 400); });
+  q$.addEventListener("blur", () => setTimeout(() => { if (!sgDown) closeSg(); }, 150));
   $("f").addEventListener("submit", (e) => {
     const r = $("sg").querySelector("a.sel");
     if (r) { e.stopImmediatePropagation(); e.preventDefault(); location.href = r.href; }
