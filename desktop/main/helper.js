@@ -76,6 +76,23 @@ function fill(tab) {
   setTimeout(() => { const p = pending.get(tab); if (p && p.signup === signup) for (const f of [...p.waiting]) filled(tab, f, false); }, 4000);
 }
 
+/** Fill a sign-up with the details saved in Settings (no hidden-email alias, no random identity). Returns false when nothing could be filled. */
+function fillSaved(tab) {
+  const prof = require("./profile"), p = prof.get();
+  if (!p.email) { deps.ui.toast("Add your details in Settings > Saved data first"); return false; }
+  const list = live(tab);
+  const focused = list.filter(f => f.focus);
+  const targets = focused.length ? focused : list;
+  if (!targets.length) { deps.ui.toast("No sign-up form on this page"); return false; }
+  const msg = { type: "fill", value: p.email, pass: password(), user: p.username || p.email.split("@")[0], first: p.first || pick(FIRST), last: p.last || pick(LAST) };
+  if (p.phone) msg.phone = p.phone;
+  const a = prof.addr(p), b = prof.bday(p);
+  if (a) msg.addr = a;
+  if (b) msg.bday = b;
+  for (const f of targets) send(f, msg);
+  return true;
+}
+
 function filled(tab, entry, ok) {
   const p = pending.get(tab);
   if (!p) return;
@@ -438,4 +455,4 @@ function init(d) {
   prefs.events.on("change", pushPage);
 }
 
-module.exports = { init, overrideFor, fill, reader, pageState, pushPage, syncScheme, forgetTab, password, username, ADDRESS, BIRTHDAY };
+module.exports = { init, overrideFor, fill, fillSaved, reader, pageState, pushPage, syncScheme, forgetTab, password, username, ADDRESS, BIRTHDAY };

@@ -64,7 +64,7 @@ function setTabBody(tab) {
     case "data": return [secData(), secApps(), secExtensions(), secDownloads()].flat();
     case "controls": return [secKeys()];
     case "server": return secServer();
-    case "identity": return [typeof secAuth === "function" ? secAuth() : []];
+    case "identity": return [[secHead("Saved data", "identity"), savedDataForm()], typeof secAuth === "function" ? secAuth() : []].flat();
     case "about": return secAbout();
     default: return [secSearch(), secWords(), secSuggest()];
   }
@@ -593,4 +593,17 @@ function notesPicker() {
     for (const n of list || []) sel.append(h("option", { value: n.id, text: n.title || "Untitled note", selected: n.id === S.prefs.notesBook }));
   }).catch(() => {});
   return sel;
+}
+
+// Your own details for sign-up forms. A sign-up page offers to fill them (or random data); they stay on this computer, encrypted.
+function savedDataForm() {
+  const FIELDS = [["first", "First name"], ["last", "Last name"], ["email", "Email"], ["phone", "Phone number"], ["username", "Username"], ["street", "Street"], ["number", "House number"],
+    ["postcode", "Postcode"], ["city", "City"], ["state", "Region"], ["country", "Country"], ["birthday", "Birthday (yyyy-mm-dd)"]];
+  const box = h("div", { class: "set-form", style: "display:flex;flex-direction:column;gap:6px;padding:4px 16px 12px" });
+  const inputs = {};
+  box.append(h("div", { class: "set-note", text: "Email, phone number, address, name and so on. Sign-up pages offer to fill them in. Stored encrypted on this computer only." }));
+  for (const [k, label] of FIELDS) { inputs[k] = h("input", { class: "field", placeholder: label, "aria-label": label, maxlength: "120" }); box.append(inputs[k]); }
+  box.append(h("button", { class: "btn primary", text: "Save", act: async () => { const v = {}; for (const [k] of FIELDS) v[k] = inputs[k].value; await inv("profile.set", v); toast("Saved"); } }));
+  inv("profile.get").then((p) => { for (const [k] of FIELDS) inputs[k].value = (p && p[k]) || ""; });
+  return box;
 }

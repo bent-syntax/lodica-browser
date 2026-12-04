@@ -520,7 +520,23 @@ function init(deps) {
     d.prefs.set("claimedThemes", have.concat(id));
     return true;
   });
-  on("email.fill", () => (cur() ? helper.fill(cur()) : false));
+  // Sign-up page: choose between the details saved in Settings and random ones with a hidden email address.
+  on("email.fill", async () => {
+    const t = cur();
+    if (!t) return false;
+    const prof = require("./profile");
+    if (!prof.usable()) return helper.fill(t);
+    const { dialog } = require("electron");
+    const buttons = ["Saved data"].concat(relay.available ? ["Random data"] : []).concat(["Cancel"]);
+    const r = await dialog.showMessageBox(d.win(), { type: "question", buttons, defaultId: 0, cancelId: buttons.length - 1, title: "Fill in this sign-up",
+      message: "Fill in this sign-up", detail: "Use the details saved in Settings, or random data with a hidden email address." });
+    const pick = buttons[r.response];
+    if (pick === "Saved data") return helper.fillSaved(t);
+    if (pick === "Random data") return helper.fill(t);
+    return false;
+  });
+  on("profile.get", () => require("./profile").get());
+  on("profile.set", (v) => require("./profile").set(v));
   on("reader", () => (cur() ? helper.reader(cur()) : null));
 
   on("relay.state", () => relay.state);
