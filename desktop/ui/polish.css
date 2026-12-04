@@ -462,3 +462,4 @@ body.docked .layer.settings-tab:not(.nb-dock){right:360px}
 .tour-card p{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
 .tour-card .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .pill .pib.zoom{width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--accent-ink,var(--amber))}
+.live-img{display:none;width:calc(100% - 24px);margin:6px 12px;border-radius:12px;border:1px solid var(--line);background:#000;object-fit:contain;max-height:60vh;pointer-events:none}

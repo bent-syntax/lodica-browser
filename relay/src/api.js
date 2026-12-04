@@ -22,6 +22,7 @@ const chatfile = require('./chatfile');
 const notebook = require('./notebook');
 const screen = require('./screen');
 const pcscreen = require('./pcscreen');
+const live = require('./live');
 const devices = require('./devices');
 const enroll = require('./enroll');
 const { cleanTheme } = require('./theme');
@@ -652,6 +653,14 @@ async function route(req, res) {
     if (!authed(req, res)) return;
     const h = { sendJson, sendText, readBody };
     return m === 'GET' ? screen.inputGet(req, res, h) : screen.inputPost(req, res, h);
+  }
+  if (p === '/api/live' || p === '/api/live/frame' || p === '/api/live/list' || p === '/api/live/info') {
+    if (!authed(req, res)) return;
+    const h = { sendJson, sendText, readBody };
+    if (p === '/api/live') return m === 'POST' ? live.action(req, res, h) : not('POST');
+    if (p === '/api/live/frame') return m === 'PUT' ? live.putFrame(req, res, h) : m === 'GET' ? live.getFrame(req, res, h) : not('GET, PUT');
+    if (m !== 'GET') return not('GET, HEAD');
+    return p === '/api/live/list' ? live.list(req, res, h) : live.info(req, res, h);
   }
   if (p === '/api/pcscreen') {
     if (m !== 'GET' && m !== 'PUT' && m !== 'DELETE') return not('GET, HEAD, PUT, DELETE');

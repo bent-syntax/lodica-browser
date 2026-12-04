@@ -73,6 +73,7 @@ function subscribe() {
   on("tabs", (d) => { S.tabs = d || S.tabs; renderBar(); refreshSwitcher(); });
   on("find", (d) => { S.find = d || { cur: 0, total: 0 }; updateFindCount(); });
   on("toast", onToast);
+  on("live", liveUpdate);
   on("prompt", onPrompt);
   on("context", openContext);
   on("qrDecoded", showQrDecoded);

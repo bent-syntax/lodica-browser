@@ -221,6 +221,7 @@ function init(deps) {
   require("./devices").init();
   music.init({ tabs, ui, prefs, fetch: (u, o) => net.fetch(u, o) });
   require("./pcscreen").init(d);
+  require("./live").init(d);
   const on = (cmd, fn) => ui.handle(cmd, fn);
   on("drawTheme", v => { if (v && typeof v === "object") drawTheme = Object.fromEntries(Object.entries(v).filter(([k, x]) => typeof x === "string" && x.length < 200 && !/[;{}<]/.test(x))); });
   const host = () => cur()?.host || "";
@@ -567,6 +568,11 @@ function init(deps) {
   on("room.remove", r => room.removeChat(str(r)));
   on("room.discover", () => room.discover());
   on("room.users", () => room.users());
+  on("live.start", () => require("./live").start());
+  on("live.watch", (sid) => require("./live").watch(str(sid)));
+  on("live.stop", () => require("./live").stop());
+  on("live.state", () => require("./live").state());
+  on("live.open", (url) => { const u = str(url); if (/^https?:[/][/]/i.test(u)) { tabs.create({ url: u }); return true; } return false; });
   on("zoom", (dir) => { zoomStep(Number(dir) || 0); return true; });
   on("room.groupInfo", (name) => room.groupInfo(str(name)));
   on("room.groupSet", (name, opts) => room.groupSet(str(name), { password: typeof opts?.password === "string" ? opts.password : undefined, inviteOnly: typeof opts?.inviteOnly === "boolean" ? opts.inviteOnly : undefined, invite: Array.isArray(opts?.invite) ? opts.invite.map(str).slice(0, 50) : undefined, remove: Array.isArray(opts?.remove) ? opts.remove.map(str).slice(0, 50) : undefined }));

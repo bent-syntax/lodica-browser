@@ -140,6 +140,7 @@ function openMenuList() {
       group(
         row("chat", "Server chat", () => openRoom(), { dis: !relay }),
         row("music", "Spotify & lyrics", () => openMusic()),
+        row("share", "Share page live", () => startLive(), { dis: !relay }),
         row("edit", "Notebook", () => openNotebook(), { dis: !relay }),
         row("phone", "Phone screen", () => openPhoneScreen(), { dis: !relay }),
         row("desktop", "PC to phone", () => openPcScreen(), { dis: !relay || !S.prefs.pcRemote }),
