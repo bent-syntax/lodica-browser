@@ -1,3 +1,12 @@
+## 1.22.16
+
+- Address bar: a back arrow left of the address while you edit it goes back a page and keeps what you typed. Scrubbing a long address no longer fights the teardrop handle under the cursor.
+- Sign-up: a popup offers your saved data or random data. New Settings > Identity & authenticator > Saved data holds your name, email, phone and address.
+- Logins: the GitHub authenticator code page is filled in when it loads, and a guide explains how to forward login mails.
+- Share page live: share the page you are on so a second person sees it in a small window, fullscreen on tap. Needs the server update.
+- Search: an experimental switch opens the site you visit most when you type one word, like amazon.
+- Tabs: closing normal tabs no longer asks to unlock private tabs. Server chat messages can be much longer (server update).
+
 ## 1.22.15
 
 - Maintenance release; the desktop app has the fixes.

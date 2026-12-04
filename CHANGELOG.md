@@ -2,6 +2,22 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.16 (versionCode 316)
+
+- Android: Address bar: a back arrow left of the address while you edit it goes back a page and keeps what you typed. Scrubbing a long address no longer fights the teardrop handle under the cursor.
+- Android: Sign-up: a popup offers your saved data or random data. New Settings > Identity & authenticator > Saved data holds your name, email, phone and address.
+- Android: Logins: the GitHub authenticator code page is filled in when it loads, and a guide explains how to forward login mails.
+- Android: Share page live: share the page you are on so a second person sees it in a small window, fullscreen on tap. Needs the server update.
+- Android: Search: an experimental switch opens the site you visit most when you type one word, like amazon.
+- Android: Tabs: closing normal tabs no longer asks to unlock private tabs. Server chat messages can be much longer (server update).
+- Desktop: Sign-up: the mail button offers your saved data or random data. New Settings > Identity & authenticator > Saved data.
+- Desktop: Toolbar: a Spotify button next to downloads.
+- Desktop: Start page: clicking a search suggestion works again, also with a slow click.
+- Desktop: Logins: the GitHub authenticator code page is filled in when it loads, and a guide explains how to forward login mails.
+- Desktop: Share page live: share the page you are on; the other person sees it in a side panel. Needs the server update.
+- Desktop: Search: an experimental switch opens the site you visit most when you type one word, like amazon.
+- Desktop: Tabs: closing normal tabs no longer asks to unlock private tabs. Server chat messages can be much longer (server update).
+
 ## 1.22.15 (versionCode 315)
 
 - Desktop: PDFs: big local PDFs load faster and PDFs opened from the web are no longer laggy.

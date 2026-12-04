@@ -1,3 +1,13 @@
+## 1.22.16
+
+- Sign-up: the mail button offers your saved data or random data. New Settings > Identity & authenticator > Saved data.
+- Toolbar: a Spotify button next to downloads.
+- Start page: clicking a search suggestion works again, also with a slow click.
+- Logins: the GitHub authenticator code page is filled in when it loads, and a guide explains how to forward login mails.
+- Share page live: share the page you are on; the other person sees it in a side panel. Needs the server update.
+- Search: an experimental switch opens the site you visit most when you type one word, like amazon.
+- Tabs: closing normal tabs no longer asks to unlock private tabs. Server chat messages can be much longer (server update).
+
 ## 1.22.15
 
 - PDFs: big local PDFs load faster and PDFs opened from the web are no longer laggy.
