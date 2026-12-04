@@ -170,6 +170,23 @@ object Helper {
         return true
     }
 
+    /** Fills a sign-up form with the details saved in Settings (no hidden-email alias, no random identity). */
+    fun fillSaved(tab: Tab): Boolean {
+        val list = frames[tab]?.takeIf { it.isNotEmpty() } ?: return false
+        val targets = list.filter { it.focus }.ifEmpty { list }
+        val p = Profile.values
+        val email = p["email"].orEmpty()
+        if (email.isBlank()) return false
+        val msg = JSONObject().put("type", "fill").put("value", email).put("pass", password())
+            .put("user", p["username"].orEmpty().ifBlank { email.substringBefore('@') })
+            .put("first", p["first"].orEmpty().ifBlank { FIRST.pick() }).put("last", p["last"].orEmpty().ifBlank { LAST.pick() })
+        p["phone"]?.let { msg.put("phone", it) }
+        Profile.addr()?.let { msg.put("addr", it) }
+        Profile.bday()?.let { msg.put("bday", it) }
+        for (f in targets) f.port.postMessage(msg)
+        return true
+    }
+
     private fun <T> List<T>.pick(): T = this[rnd.nextInt(size)]
 
     /** 18 chars with every class most sites demand; symbols limited to ones rarely rejected. */
@@ -216,7 +233,7 @@ object Helper {
     }
 
     /** A verification-code field got focus on [host]: answer with the current authenticator code saved for that site. */
-    private fun totpFill(host: String, port: WebExtension.Port) {
+    private fun totpFill(host: String, port: WebExtension.Port, auto: Boolean = false) {
         if (host.isEmpty()) return
         fun send(e: TotpEntry) {
             val code = Totp.code(e) ?: return
@@ -225,6 +242,7 @@ object Helper {
         Vault.totpFor(host).accept({ list ->
             val hit = list?.firstOrNull { Totp.code(it) != null }
             if (hit != null) { send(hit); return@accept }
+            if (auto) return@accept // found on load: fill only a code we already hold for this site, never ask
             if (Prefs.totpSkipped(host) || Ui.totpAsk != null) return@accept
             Vault.totpAll().accept({ all ->
                 if (all.isNullOrEmpty()) return@accept
@@ -478,7 +496,7 @@ object Helper {
                                 .filter { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("data:image/") }
                                 .distinct().take(12)
                         }
-                        "codefield" -> totpFill(m.optString("host"), port)
+                        "codefield" -> totpFill(m.optString("host"), port, m.optBoolean("auto"))
                         "coded" -> if (m.optBoolean("ok")) Toast.makeText(app, "Code filled in", Toast.LENGTH_SHORT).show()
                     }
                 }

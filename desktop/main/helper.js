@@ -232,9 +232,10 @@ async function autoLogin(tab, host) {
 
 let totpAsking = false;
 /** A verification-code field got focus: fill the authenticator code saved for this site, or ask which account to use. */
-async function totpFill(tab, host) {
+async function totpFill(tab, host, auto) {
   const totp = require("./totp"), { ui, vault } = deps;
   if (tab.private || totpAsking) return;
+  if (auto && !totp.forHost(host)) return; // found on load: fill only a code held for this site, never ask
   if (!totp.list().length) {
     // No authenticator saved yet: offer to add one from the site's setup key, once per site.
     const b0 = Relay.baseDomain(host);
@@ -304,7 +305,7 @@ async function onMessage(tab, frame, m) {
       break;
     }
     case "filled": { const e = entryOf(tab, frame); if (e) filled(tab, e, !!m.ok); break; }
-    case "codefield": totpFill(tab, host); break;
+    case "codefield": totpFill(tab, host, !!m.auto); break;
     case "coded": ui.toast("Code filled in"); break;
     case "challenge":
       if (m.host && !prefs.isCompat(m.host)) {

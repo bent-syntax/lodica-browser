@@ -28,6 +28,7 @@ function renderInbox() {
     own.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
     b.append(h("div", { class: "row" }, own, btn("Add", add)),
       h("div", { class: "t2", style: "padding:0 12px 8px", text: "Forward login mails from your own email to the address shown. A code that arrives is filled into the open tab." }));
+    b.append(h("div", { style: "padding:0 12px 8px" }, h("button", { class: "chip", text: "How to set up mail forwarding", act: () => openForwardGuide() })));
     if (!al.length) return b.append(h("div", { class: "empty", text: "No addresses yet" }));
     for (const a of al) b.append(h("div", { class: "row" }, ico("email"),
       h("div", { class: "main" }, h("div", { class: "t1", text: a.address }), h("div", { class: "t2", text: (a.own ? "Forwarded from " + a.own : a.site || "") + (a.created ? " · " + fmtTime(a.created) : "") })),
@@ -219,4 +220,18 @@ function openPreview(url) {
     if (!opened) { opened = true; inv("preview.open", url, rect); }
   }
   setTimeout(place, 200); // after the window has switched to overlay layout and the fade-in settled
+}
+
+// How to forward login mails from your own email to a Lodica address (Inbox > Addresses).
+function openForwardGuide() {
+  const steps = [
+      ["1. Add your own email above", "Type the email address you use for logins and press Add. Lodica shows a forwarding address that starts with login-."],
+      ["2. Gmail", "Settings > See all settings > Forwarding and POP/IMAP > Add a forwarding address. Paste the Lodica address. Gmail sends a confirmation mail to it: open it here in the inbox and use the link or code. Then choose Forward a copy of incoming mail, or better make a filter (Filters and blocked addresses) for the sites you log in to and forward only those."],
+      ["3. Outlook", "Settings > Mail > Forwarding. Turn on forwarding and enter the Lodica address. Rules (Settings > Mail > Rules) can forward only mails with words like code or verification."],
+      ["4. iCloud, Yahoo, others", "Look for Forwarding, Auto-forward or Rules in the mail settings and forward to the Lodica address. If your provider asks to confirm, the confirmation arrives in this inbox."],
+      ["5. Use it", "When a site mails you a login code, it arrives here and is filled into the open tab by itself. Forward only login mails, because every forwarded mail passes through your Lodica server."],
+  ];
+  return sheet({ title: "Mail forwarding", key: "fwdguide", tall: true }, (b) => {
+    for (const [t, body] of steps) b.append(h("div", { class: "t1", style: "padding:10px 12px 0", text: t }), h("div", { class: "t2", style: "padding:2px 12px 6px", text: body }));
+  });
 }

@@ -41,6 +41,7 @@ object Engine {
         Prefs.init(ctx)
         Secret.init(ctx)
         Vault.init(ctx)
+        Profile.load()
         Vaultwarden.init()
         Meter.init(ctx)
         Playback.init(ctx)

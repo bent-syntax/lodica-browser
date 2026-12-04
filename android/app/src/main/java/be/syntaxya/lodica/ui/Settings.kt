@@ -407,6 +407,8 @@ fun SettingsScreen() {
                 }
                 9 -> ControlsSection()
                 12 -> {
+                    Section("Saved data")
+                    SavedDataSection()
                     Section("Browser identity")
             AgentPicker()
                     Section("Authenticator")
@@ -1524,6 +1526,22 @@ internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Details for sign-up forms. Stay on this phone, encrypted; used only when you choose "Saved data" on a sign-up page. */
+@Composable
+private fun SavedDataSection() {
+    val draft = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { putAll(be.syntaxya.lodica.engine.Profile.values) } }
+    val ctx = LocalContext.current
+    Text("Email, phone number, address, name and so on. Sign-up pages offer to fill them in. Stored encrypted on this phone only.", color = Muted, fontSize = 12.sp,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+    val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        be.syntaxya.lodica.engine.Profile.FIELDS.forEach { (k, label) ->
+            OutlinedTextField(draft[k].orEmpty(), { draft[k] = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label, color = Muted) }, colors = colors)
+        }
+        DlgPrimary(onClick = { be.syntaxya.lodica.engine.Profile.save(draft.toMap()); Toast.makeText(ctx, "Saved", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+    }
+}
+
 /** Page dark mode as one card: three equal segments, each with a tiny preview of what the pages will look like. */
 @Composable
 private fun DarkModeCard() {
@@ -1985,6 +2003,7 @@ private val SettingsIndex = listOf(
     SettingsEntry("Clear site data", 6, "cookies cache storage"),
     SettingsEntry("Controls and gestures", 9, "toggles buttons swipe"),
     SettingsEntry("Hidden email", 11, "alias sign-up dummy"),
+    SettingsEntry("Saved data", 12, "profile name email phone address sign-up autofill"),
     SettingsEntry("Passwords", 6, "logins vault"),
     SettingsEntry("Authenticator", 12, "totp 2fa codes google migration qr"),
     SettingsEntry("Server chat", 11, "room messages"),

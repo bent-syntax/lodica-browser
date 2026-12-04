@@ -336,6 +336,16 @@ const lodicaMain = () => {
     return p && p.tagName === "INPUT" ? p : active();
   };
 
+  // Pages that focus the code box by themselves (GitHub's authenticator page) give no focus event to react to: look for it after load.
+  // "auto" means the app fills only when it already holds a code for this site and never asks anything.
+  let codeAsked = false;
+  function askCode() {
+    if (codeAsked || !inputs(document, []).some((el) => visible(el) && isCodeField(el))) return;
+    codeAsked = true; connect();
+    if (port) port.postMessage({ type: "codefield", host: location.hostname, auto: true });
+  }
+  [400, 1200, 2600].forEach((ms) => setTimeout(askCode, ms));
+
   document.addEventListener("focusin", (e) => {
     const el = target(e);
     if (isText(el)) lastText = el;
@@ -407,9 +417,26 @@ const lodicaMain = () => {
     const key = name + "\n" + pass;
     if (key === sent) return;
     sent = key;
-    connect();
-    if (port) port.postMessage({ type: "creds", origin: location.origin, user: name, pass });
+    deferLogin(name, pass);
   }
+
+  // Offer to save only after the sign-in worked: a wrong password leaves the login form on screen, a good one does not.
+  // The typed login waits in sessionStorage (it survives the redirect to the next page of the same site) and is judged on
+  // the page that follows, or after a few seconds on pages that sign in without navigating.
+  const PENDING = "lodica-login-pending";
+  function pageHasPassword() { return inputs(document, []).some((el) => isPassword(el) && visible(el)); }
+  function deferLogin(name, pass) {
+    try { sessionStorage.setItem(PENDING, JSON.stringify({ name, pass, at: Date.now() })); } catch (e) { return; }
+    setTimeout(settleLogin, 3000);
+  }
+  function settleLogin() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem(PENDING) || "null"); sessionStorage.removeItem(PENDING); } catch (e) { return; }
+    if (!p || Date.now() - p.at > 60000 || pageHasPassword()) return;
+    connect();
+    if (port) port.postMessage({ type: "creds", origin: location.origin, user: p.name, pass: p.pass });
+  }
+  try { if (sessionStorage.getItem(PENDING)) setTimeout(settleLogin, 1500); } catch (e) { /* no storage */ }
 
   function isSubmit(e) {
     for (const el of e.composedPath()) {
@@ -653,6 +680,8 @@ const lodicaMain = () => {
       const numeric = (type === "tel" || type === "number") && !el.disabled && !el.readOnly;
       if (!isText(el) && type !== "date" && !numeric) continue;
       if (!empty(el)) continue;
+      // The saved phone number (only sent when the user filled the sign-up from their saved data).
+      if (d.phone && !el.disabled && !el.readOnly && (type === "tel" || /phone|\btel\b|gsm|mobile|mobiel|telefoon|tel[eé]fono|t[eé]l[eé]phone/i.test(attr(el, "name") + " " + attr(el, "id") + " " + labelText(el) + " " + ac(el)))) { put(el, d.phone); continue; }
       if (numeric) {
         const k = addrKind(el);
         if ((k === "postcode" || k === "number") && isRequired(el)) put(el, addrText[k]);

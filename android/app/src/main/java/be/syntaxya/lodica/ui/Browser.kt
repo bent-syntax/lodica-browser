@@ -318,7 +318,7 @@ private fun BrowserScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ui.clipLink?.takeIf { !Ui.editing }?.let { ClipChip(it) }
-                if (tab != null && !Ui.editing && !locked && tab.emailFocus && tab.emailSignup && Prefs.dummyLogin && Relay.available && Relay.baseDomain(tab.host) !in Prefs.noDummy) HiddenEmailChip(tab)
+                if (tab != null && !Ui.editing && !locked && tab.emailFocus && tab.emailSignup && Prefs.dummyLogin && (Relay.available || be.syntaxya.lodica.engine.Profile.usable()) && Relay.baseDomain(tab.host) !in Prefs.noDummy) HiddenEmailChip(tab)
                 if (tab != null && !Ui.editing && !locked && WebApps.installable(tab) && tab.host !in Ui.installDismissed) InstallChip(tab)
                 // Add-on page on addons.mozilla.org: the page's own install button is for Firefox, so offer Lodica's.
                 if (tab != null && !Ui.editing && !locked) be.syntaxya.lodica.engine.Extensions.addonSlug(tab.url)?.let { AddonChip(it) }
@@ -333,6 +333,28 @@ private fun BrowserScreen() {
 @Composable
 private fun HiddenEmailChip(tab: Tab) {
     val ctx = LocalContext.current
+    var ask by remember { mutableStateOf(false) }
+    // A sign-up page: choose between your saved details and random ones (a hidden email address and made-up name).
+    if (ask) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { ask = false },
+        containerColor = GraphiteRaised, titleContentColor = Mist, textContentColor = Muted,
+        title = { Text("Fill in this sign-up") },
+        text = { Text("Use the details saved in Settings, or random data with a hidden email address.", fontSize = 13.sp) },
+        confirmButton = {
+            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.End) {
+                be.syntaxya.lodica.ui.theme.DlgPrimary(onClick = {
+                    ask = false
+                    if (!be.syntaxya.lodica.engine.Profile.usable()) { Ui.settingsTab = 12; Ui.settingsTarget = "Saved data"; Ui.screen = Screen.Settings }
+                    else if (!Helper.fillSaved(tab)) Toast.makeText(ctx, "No form to fill on this page", Toast.LENGTH_SHORT).show()
+                }) { Text(if (be.syntaxya.lodica.engine.Profile.usable()) "Saved data" else "Saved data (set up first)") }
+                if (Relay.available) be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = {
+                    ask = false
+                    if (!Helper.fill(tab)) Toast.makeText(ctx, "No email field on this page", Toast.LENGTH_SHORT).show()
+                }) { Text("Random data") }
+            }
+        },
+        dismissButton = { be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = { ask = false }) { Text("Cancel") } },
+    )
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = GraphiteRaised,
@@ -342,13 +364,13 @@ private fun HiddenEmailChip(tab: Tab) {
     ) {
         Row(
             Modifier.clickable {
-                if (!Helper.fill(tab)) Toast.makeText(ctx, "No email field on this page", Toast.LENGTH_SHORT).show()
+                ask = true
             }.padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(LodicaIcons.Email, null, tint = Amber, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Hidden email", fontSize = 15.sp)
+            Text(if (Relay.available) "Hidden email" else "Fill sign-up", fontSize = 15.sp)
         }
     }
 }

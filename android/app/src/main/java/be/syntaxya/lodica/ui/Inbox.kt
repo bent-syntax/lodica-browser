@@ -132,6 +132,28 @@ private fun MailList() {
                         "Forward login mails from your own email to the address shown. A code that arrives is filled into the open tab.",
                         color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp),
                     )
+                    var guide by remember { mutableStateOf(false) }
+                    TextButton(onClick = { guide = true }) { Text("How to set up mail forwarding", color = Amber) }
+                    if (guide) androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { guide = false },
+                        containerColor = GraphiteRaised, titleContentColor = Mist, textContentColor = Muted,
+                        title = { Text("Mail forwarding") },
+                        text = {
+                            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                                listOf(
+        "1. Add your own email above" to "Type the email address you use for logins and press Add. Lodica shows a forwarding address that starts with login-.",
+        "2. Gmail" to "Settings > See all settings > Forwarding and POP/IMAP > Add a forwarding address. Paste the Lodica address. Gmail sends a confirmation mail to it: open it here in the inbox and use the link or code. Then choose Forward a copy of incoming mail, or better make a filter (Filters and blocked addresses) for the sites you log in to and forward only those.",
+        "3. Outlook" to "Settings > Mail > Forwarding. Turn on forwarding and enter the Lodica address. Rules (Settings > Mail > Rules) can forward only mails with words like code or verification.",
+        "4. iCloud, Yahoo, others" to "Look for Forwarding, Auto-forward or Rules in the mail settings and forward to the Lodica address. If your provider asks to confirm, the confirmation arrives in this inbox.",
+        "5. Use it" to "When a site mails you a login code, it arrives here and is filled into the open tab by itself. Forward only login mails, because every forwarded mail passes through your Lodica server.",
+                                ).forEach { (t, b) ->
+                                    Text(t, color = Mist, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 10.dp))
+                                    Text(b, color = Muted, fontSize = 13.sp)
+                                }
+                            }
+                        },
+                        confirmButton = { be.syntaxya.lodica.ui.theme.DlgPrimary(onClick = { guide = false }) { Text("Got it") } },
+                    )
                 }
             }
             if (Relay.aliases.isEmpty()) item {

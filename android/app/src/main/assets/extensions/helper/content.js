@@ -286,6 +286,16 @@
     return p && p.tagName === "INPUT" ? p : active();
   };
 
+  // Pages that focus the code box by themselves (GitHub's authenticator page) give no focus event to react to: look for it after load.
+  // "auto" means the app fills only when it already holds a code for this site and never asks anything.
+  let codeAsked = false;
+  function askCode() {
+    if (codeAsked || !inputs(document, []).some((el) => visible(el) && isCodeField(el))) return;
+    codeAsked = true; connect();
+    if (port) port.postMessage({ type: "codefield", host: location.hostname, auto: true });
+  }
+  [400, 1200, 2600].forEach((ms) => setTimeout(askCode, ms));
+
   document.addEventListener("focusin", (e) => {
     const el = target(e);
     if (isText(el)) lastText = el;
@@ -620,6 +630,8 @@
       const numeric = (type === "tel" || type === "number") && !el.disabled && !el.readOnly;
       if (!isText(el) && type !== "date" && !numeric) continue;
       if (!empty(el)) continue;
+      // The saved phone number (only sent when the user filled the sign-up from their saved data).
+      if (d.phone && !el.disabled && !el.readOnly && (type === "tel" || /phone|\btel\b|gsm|mobile|mobiel|telefoon|tel[eé]fono|t[eé]l[eé]phone/i.test(attr(el, "name") + " " + attr(el, "id") + " " + labelText(el) + " " + ac(el)))) { put(el, d.phone); continue; }
       if (numeric) {
         const k = addrKind(el);
         if ((k === "postcode" || k === "number") && isRequired(el)) put(el, addrText[k]);
