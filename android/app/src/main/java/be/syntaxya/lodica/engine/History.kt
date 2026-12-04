@@ -136,6 +136,22 @@ object History {
         emptyArray(),
     )
 
+    /**
+     * The site to open for a typed word: among visited hosts (at least 2 visits in all) whose name has the word as a label
+     * (amazon.de, my.contabo.com for "contabo"), the one visited most. Null when nothing matches. Blocking, but a small query.
+     */
+    fun preferredHost(word: String): String? {
+        val w = word.trim().lowercase()
+        if (w.length < 3) return null
+        val sites = runCatching { read("SELECT url, title, SUM(visits) AS v, MAX(last) FROM visits WHERE host != '' GROUP BY host HAVING v >= 2 ORDER BY v DESC LIMIT 300", emptyArray()) }.getOrDefault(emptyList())
+        for (s in sites) {
+            val u = Uri.parse(s.url)
+            val labels = (u.host ?: continue).lowercase().removePrefix("www.").split('.')
+            if (labels.size >= 2 && w in labels.dropLast(1)) return (u.scheme ?: "https") + "://" + u.host + "/"
+        }
+        return null
+    }
+
     /** Newest first, with URLs differing only by fragment or trailing slash merged into one entry. */
     fun recent(limit: Int = 200): List<Visit> =
         read("SELECT url, title, visits, last FROM visits ORDER BY last DESC LIMIT ${limit * 3}", emptyArray())

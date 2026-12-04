@@ -111,6 +111,8 @@ object Prefs {
     var searchWords by mutableStateOf(""); private set
     /** Built-in shortcut: typing "lodica" opens the Lodica project page instead of searching. */
     var lodicaKeyword by mutableStateOf(true); private set
+    /** Experimental: a typed word that matches sites you visit opens the one you visit most instead of searching (amazon -> amazon.de). */
+    var sitePreference by mutableStateOf(false); private set
     /** The first-run tour is only for a brand-new profile; it can always be replayed from Settings. */
     var tourDone by mutableStateOf(true); private set
     var showRedirectOrigin by mutableStateOf(false); private set
@@ -256,6 +258,7 @@ object Prefs {
         dnsRules = sp.getString("dnsRules", "") ?: ""
         searchWords = sp.getString("searchWords", "") ?: ""
         lodicaKeyword = sp.getBoolean("lodicaKeyword", true)
+        sitePreference = sp.getBoolean("sitePreference", false)
         tourDone = if (sp.contains("tourDone")) sp.getBoolean("tourDone", false) else !freshInstall
         showRedirectOrigin = sp.getBoolean("showRedirectOrigin", false)
         aiAlways = sp.getBoolean("aiAlways", false)
@@ -483,6 +486,7 @@ object Prefs {
     fun updateAiAgentMaxSteps(v: Int) { if (v < 1) return; aiAgentMaxSteps = v; sp.edit().putInt("aiAgentMaxSteps", v).apply() }
     fun updateShowRedirectOrigin(v: Boolean) { showRedirectOrigin = v; sp.edit().putBoolean("showRedirectOrigin", v).apply() }
     fun updateSearchWords(v: String) { searchWords = v.trim(); sp.edit().putString("searchWords", searchWords).apply(); Helper.push() }
+    fun updateSitePreference(v: Boolean) { sitePreference = v; sp.edit().putBoolean("sitePreference", v).apply() }
     fun updateLodicaKeyword(v: Boolean) { lodicaKeyword = v; sp.edit().putBoolean("lodicaKeyword", v).apply(); Helper.push() }
     fun updateTourDone(v: Boolean) { tourDone = v; sp.edit().putBoolean("tourDone", v).apply() }
     fun searchWordPairs(): List<List<String>> = searchWords.lines().mapNotNull { l ->
@@ -662,6 +666,7 @@ object Prefs {
         if (t.isEmpty()) return false
         val schemes = listOf("http://", "https://", "about:", "file://", "data:", "view-source:", "moz-extension://", "resource://")
         if (schemes.any { t.startsWith(it, ignoreCase = true) }) return false
+        if (sitePreference && Regex("^[\\p{L}\\d-]{3,40}$").matches(t) && History.preferredHost(t) != null) return false
         val looksLikeHost = !t.contains(' ') &&
             (Regex("^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(/.*)?$").matches(t) || t.startsWith("localhost") ||
                 isCustomHost(t.substringBefore('/').substringBefore(':')))
@@ -685,6 +690,8 @@ object Prefs {
         }
         // A word the user added for "lodica" wins; otherwise the built-in shortcut sends you to the project page.
         if (lodicaKeyword && t.equals("lodica", ignoreCase = true)) return "https://github.com/bent-syntax/lodica-browser"
+        // Experimental: one word that names a site you already visit goes straight to the one you visit most.
+        if (sitePreference && Regex("^[\\p{L}\\d-]{3,40}$").matches(t)) History.preferredHost(t)?.let { return applyOwnDns(it) }
         val looksLikeHost = !t.contains(' ') &&
             (Regex("^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(/.*)?$").matches(t) || t.startsWith("localhost") ||
                 isCustomHost(t.substringBefore('/').substringBefore(':')))

@@ -81,6 +81,31 @@ function topSites(n = 8) {
   return [...byHost.values()].sort((a, b) => b.visits - a.visits).slice(0, n).map(({ title, url }) => ({ title, url }));
 }
 
+/**
+ * The site to open for a typed word: among visited hosts (2 visits or more in all) with the word as a name label (amazon.de, my.contabo.com
+ * for "contabo"), the most visited one. Null when nothing matches.
+ */
+function preferredHost(word) {
+  const w = String(word || "").trim().toLowerCase();
+  if (w.length < 3) return null;
+  const byHost = new Map();
+  for (const e of entries) {
+    let u;
+    try { u = new URL(e.url); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const h = byHost.get(u.hostname) || { origin: u.origin + "/", visits: 0 };
+    h.visits += e.visits || 1;
+    byHost.set(u.hostname, h);
+  }
+  let best = null;
+  for (const [host, h] of byHost) {
+    const labels = host.toLowerCase().replace(/^www\./, "").split(".");
+    if (labels.length < 2 || !labels.slice(0, -1).includes(w) || h.visits < 2) continue;
+    if (!best || h.visits > best.visits) best = h;
+  }
+  return best ? best.origin : null;
+}
+
 function list(query) {
   const q = (query || "").trim().toLowerCase();
   const rows = q ? entries.filter(e => e.url.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)) : entries;
@@ -119,4 +144,4 @@ function merge(list) {
 function remove(url) { entries = entries.filter(e => e.url !== url); persist(); }
 function clear() { entries = []; persist(); }
 
-module.exports = { add, addSearch, clearSearches, title, suggest, topSites, list, recent, merge, remove, delete: remove, clear };
+module.exports = { preferredHost, add, addSearch, clearSearches, title, suggest, topSites, list, recent, merge, remove, delete: remove, clear };

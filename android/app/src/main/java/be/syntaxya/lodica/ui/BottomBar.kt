@@ -327,6 +327,11 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Back goes to the previous page and leaves the typed address alone: the bar stays open with the same text.
+        val page = TabManager.current
+        IconButton(enabled = page?.canBack == true, onClick = { page?.session?.goBack() }) {
+            Icon(LodicaIcons.Back, "Back", tint = if (page?.canBack == true) Mist else Muted)
+        }
         Box(
             Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Graphite)
                 // Initial pass: a horizontal slide is claimed before the field's own long-press selection sees it; taps pass through.

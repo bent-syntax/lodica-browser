@@ -192,9 +192,19 @@ object TabManager {
         release(tab)
         if (current === tab) {
             current = null
-            val next = tabs.getOrNull(idx - 1) ?: tabs.getOrNull(idx)
-            if (next != null) select(next) else open(HOME)
+            val next = pickNext(tab.private, idx)
+            if (next != null) select(next) else open(HOME, private = tab.private)
         } else save()
+    }
+
+    /**
+     * The tab to show after one of the given kind closed at [idx]: a neighbour of the same kind. Closing a normal tab never lands on a
+     * private one (it is locked and would ask to be unlocked); then a fresh start page opens instead.
+     */
+    private fun pickNext(private: Boolean, idx: Int): Tab? {
+        val same = tabs.filter { it.private == private }
+        if (same.isEmpty()) return if (private) tabs.getOrNull(idx - 1) ?: tabs.getOrNull(idx) else null
+        return tabs.getOrNull(idx - 1)?.takeIf { it.private == private } ?: tabs.getOrNull(idx)?.takeIf { it.private == private } ?: same.last()
     }
 
     /** Back with no page history left: close a page-opened tab and show its opener. */
@@ -237,7 +247,8 @@ object TabManager {
         canUndo = closed.isNotEmpty()
         if (current !in tabs) {
             current = null
-            tabs.lastOrNull()?.let { select(it) } ?: open(HOME)
+            // Closing normal tabs must not land on a locked private tab.
+            (if (private == false) tabs.lastOrNull { !it.private } else tabs.lastOrNull())?.let { select(it) } ?: open(HOME, private = private == true)
         } else save()
     }
 
@@ -257,7 +268,7 @@ object TabManager {
         tabs.remove(tab); release(tab)
         if (current === tab) {
             current = null
-            (tabs.getOrNull(idx - 1) ?: tabs.getOrNull(idx))?.let { select(it) } ?: open(HOME)
+            pickNext(false, idx)?.let { select(it) } ?: open(HOME)
         } else save()
     }
 

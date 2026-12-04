@@ -451,7 +451,8 @@ function duplicate(id) {
 function neighbor(t) {
   const o = open().filter(x => x !== t);
   const same = o.filter(x => x.private === t.private);
-  const pool = same.length ? same : o;
+  // Closing a normal tab never lands on a private one: it is locked and would ask to be unlocked, so a fresh normal tab opens instead.
+  const pool = same.length || !t.private ? same : o;
   return pool.sort((a, b) => b.lastUsed - a.lastUsed)[0] || null;
 }
 
@@ -508,7 +509,8 @@ function closeAll(priv) {
   if (priv) closed = closed.filter(c => !c.private);
   if (!cur || !list.includes(cur)) {
     cur = null;
-    const n = open().sort((a, b) => b.lastUsed - a.lastUsed)[0];
+    // After closing normal tabs, show another normal tab (never a locked private one); after closing private tabs, anything.
+    const n = open().filter(x => priv || !x.private).sort((a, b) => b.lastUsed - a.lastUsed)[0];
     if (n) select(n.id); else create({});
   }
   pushCount(); persist();

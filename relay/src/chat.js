@@ -29,7 +29,7 @@ const TTL = 30 * 24 * 3600e3;
 const WAIT_MAX = 25;
 const MAX_WAITERS = 200;
 const NAME_MAX = 32;
-const TEXT_MAX = 2000;
+const TEXT_MAX = 10000;
 const ROOM_RE = /^(dm:[^|\s]{1,32}\|[^|\s]{1,32}|grp:[\w .-]{1,32})$/;
 const RATE_N = 20, RATE_WINDOW = 10e3; // posts per client address
 
@@ -172,7 +172,7 @@ function allowed(ip) {
 async function post(req, res, ip, h) {
   if (!allowed(ip)) return h.sendText(req, res, 429, 'slow down', { 'Retry-After': '10' });
   let b;
-  try { b = JSON.parse((await h.readBody(req, 8 * 1024)).toString('utf8')); }
+  try { b = JSON.parse((await h.readBody(req, 48 * 1024)).toString('utf8')); }
   catch (e) { return h.sendText(req, res, e.status || 400, 'bad body', { Connection: 'close' }); }
   const clean = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, max) : '');
   const text = typeof b?.text === 'string' ? b.text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, TEXT_MAX) : '';

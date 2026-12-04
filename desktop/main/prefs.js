@@ -37,7 +37,7 @@ const DEFAULTS = {
   uiAlpha: 100, uiBlur: false,
   theme: "system", vertTabs: false, barBottom: false, vertWidth: 256, vertCollapsed: true, historySuggest: true, ramSaving: true,
   bg: { type: "none", value: "", dim: 0, blur: 0 }, keybinds: {}, mouse: { middle: "closeTab", back: "back", forward: "forward" },
-  lodicaKeyword: true, tourDone: false,
+  lodicaKeyword: true, sitePreference: false, tourDone: false,
 };
 
 const HOLIDAY_IDS = require("./holidays").HOLIDAYS.map(h => h.id);
@@ -152,6 +152,8 @@ function resolve(input, lodicaAvailable) {
   if (SCHEMES.some(s => t.toLowerCase().startsWith(s)) && !(web && (/\s/.test(t) || !/^https?:\/\/[^\s/?#]/i.test(t)))) return t.replace(/^[a-z-]+:/i, m => m.toLowerCase());
   const word = wordTarget(t);
   if (word) return word;
+  // Experimental: one word that names a site you already visit goes straight to the one you visit most (amazon -> amazon.de).
+  if (p.sitePreference && /^[\p{L}\d-]{3,40}$/u.test(t)) { const site = require("./history").preferredHost(t); if (site) return site; }
   const hp = t.split(/[/?#]/)[0], hn = hp.replace(/:\d+$/, ""), hl = hn.replace(/\.$/, "");
   const portOk = !/:\d+$/.test(hp) || Number(hp.slice(hp.lastIndexOf(":") + 1)) <= 65535;
   const label = /^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$/u;

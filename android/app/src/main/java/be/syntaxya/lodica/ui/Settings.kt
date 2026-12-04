@@ -244,6 +244,7 @@ fun SettingsScreen() {
             }
             if (Relay.available) EnginePicker("Fallback search engine", Prefs.searchFallback, SearchEngine.entries.filter { it != SearchEngine.LODICA }) { Prefs.updateSearchFallback(it) }
             SwitchRow("Lodica keyword", "Typing lodica opens the Lodica project page instead of searching. A word you added yourself for lodica still wins", Prefs.lodicaKeyword) { Prefs.updateLodicaKeyword(it) }
+            SwitchRow("Open the site you visit most (experimental)", "Typing one word that names a site you visit, like amazon, opens the one you use most (amazon.de) instead of searching. Needs a few visits first", Prefs.sitePreference) { Prefs.updateSitePreference(it) }
             DnsSection(wordsOnly = true)
             Section("Address bar suggestions")
             SwitchRow("Autocorrect in address bar", "Keyboard corrects and suggests words while you type a search. Off keeps URLs untouched", Prefs.autoCorrect) { Prefs.updateAutoCorrect(it) }
