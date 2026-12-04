@@ -70,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
@@ -128,6 +130,7 @@ fun LodicaRoot() {
         if (Ui.menuOpen) MenuSheet()
         if (Ui.siteOpen) SiteSheet()
         TabManager.contextMenu?.let { ContextMenuSheet(it) }
+        LiveOverlay()
         Ui.preview?.let { PreviewSheet(it) }
         Ui.reader?.let { ReaderSheet(it.first, it.second) }
         Ui.answer?.let { AnswerSheet(it) }
@@ -322,6 +325,7 @@ private fun BrowserScreen() {
                 if (tab != null && !Ui.editing && !locked && WebApps.installable(tab) && tab.host !in Ui.installDismissed) InstallChip(tab)
                 // Add-on page on addons.mozilla.org: the page's own install button is for Firefox, so offer Lodica's.
                 if (tab != null && !Ui.editing && !locked) be.syntaxya.lodica.engine.Extensions.addonSlug(tab.url)?.let { AddonChip(it) }
+                be.syntaxya.lodica.engine.Live.invite?.takeIf { !be.syntaxya.lodica.engine.Live.active && !Ui.editing }?.let { LiveInviteChip(it) }
                 Relay.incoming?.let { MailBanner(it) }
             }
             BottomBar(query, { query = it }, Modifier.align(Alignment.BottomCenter))
@@ -386,6 +390,58 @@ private fun InstallChip(tab: be.syntaxya.lodica.tabs.Tab) {
             Text("Install ${name.ifEmpty { tab.host }} as an app", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             TextButton(onClick = { Ui.installDismissed += tab.host; WebApps.install(ctx, tab) }) { Text("Install", color = Amber, fontSize = 13.sp) }
             TextButton(onClick = { Ui.installDismissed += tab.host }) { Text("Not now", color = Muted, fontSize = 13.sp) }
+        }
+    }
+}
+
+/** The other person's page: a small rounded window top right (tap for fullscreen), never clickable through. */
+@Composable
+private fun LiveOverlay() {
+    val live = be.syntaxya.lodica.engine.Live
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val frame = live.other
+    // A viewer sees nothing while the sharer is away from the site; the sharer sees what the viewer looks at.
+    if (!live.active || frame == null || (live.role == "viewer" && live.away)) return
+    val shape = RoundedCornerShape(16.dp)
+    if (!live.fullscreen) {
+        Box(Modifier.fillMaxSize().padding(top = 64.dp, end = 12.dp), contentAlignment = Alignment.TopEnd) {
+            androidx.compose.foundation.Image(
+                frame.asImageBitmap(), "Shared page",
+                Modifier.width(112.dp).aspectRatio(frame.width.toFloat() / frame.height.coerceAtLeast(1)).shadow(8.dp, shape).clip(shape)
+                    .border(1.dp, be.syntaxya.lodica.ui.theme.Line, shape).clickable { live.fullscreen = true },
+            )
+        }
+        return
+    }
+    androidx.activity.compose.BackHandler { live.fullscreen = false }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(enabled = false) {}) {
+        androidx.compose.foundation.Image(frame.asImageBitmap(), "Shared page", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        // On the phone my own page becomes the small window while the other page is fullscreen.
+        live.mine?.let { m ->
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 12.dp)) {
+                androidx.compose.foundation.Image(m.asImageBitmap(), "My page",
+                    Modifier.width(96.dp).aspectRatio(m.width.toFloat() / m.height.coerceAtLeast(1)).shadow(8.dp, shape).clip(shape).border(1.dp, be.syntaxya.lodica.ui.theme.Line, shape))
+            }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = { live.fullscreen = false }) { Text("Back") }
+            if (live.role == "viewer" && live.url.isNotEmpty()) be.syntaxya.lodica.ui.theme.DlgPrimary(onClick = {
+                live.fullscreen = false; TabManager.open(live.url)
+            }) { Text("Open on my device") }
+            be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = { live.stop() }) { Text(if (live.role == "owner") "Stop sharing" else "Leave") }
+        }
+    }
+}
+
+/** Someone started sharing a page: offer to watch it. */
+@Composable
+private fun LiveInviteChip(inv: be.syntaxya.lodica.engine.Live.Invite) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Surface(shape = RoundedCornerShape(20.dp), color = GraphiteRaised, contentColor = Mist, shadowElevation = 4.dp, modifier = Modifier.padding(bottom = 6.dp)) {
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${inv.name} is sharing a page", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            TextButton(onClick = { be.syntaxya.lodica.engine.Live.watch(ctx, inv) }) { Text("Watch", color = Amber, fontSize = 13.sp) }
+            TextButton(onClick = { be.syntaxya.lodica.engine.Live.invite = null }) { Text("Not now", color = Muted, fontSize = 13.sp) }
         }
     }
 }

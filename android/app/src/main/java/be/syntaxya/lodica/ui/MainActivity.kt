@@ -233,6 +233,8 @@ class MainActivity : HostActivity() {
 
     override fun onStart() {
         super.onStart()
+        be.syntaxya.lodica.engine.Live.foreground = true
+        be.syntaxya.lodica.engine.Live.discover(this)
         // Private tabs lock again after a minute away.
         if (stoppedAt != 0L && SystemClock.elapsedRealtime() - stoppedAt > LOCK_AFTER) TabManager.lockPrivate()
     }
@@ -272,6 +274,7 @@ class MainActivity : HostActivity() {
 
     override fun onStop() {
         super.onStop()
+        be.syntaxya.lodica.engine.Live.foreground = false
         be.syntaxya.lodica.ui.theme.LauncherIcon.flush(applicationContext)
         if (showingReport) return
         stoppedAt = SystemClock.elapsedRealtime()

@@ -184,6 +184,11 @@ fun MenuSheet() {
                     if (tab?.desktop == true) Amber else Mist) {
                     tab?.let { TabManager.setDesktop(it, !it.desktop) }
                 })
+                if (Relay.available) add(MenuItem("live", LodicaIcons.Share, if (be.syntaxya.lodica.engine.Live.role == "owner") "Stop live share" else "Share page live",
+                    if (be.syntaxya.lodica.engine.Live.role == "owner") Amber else Mist) {
+                    if (be.syntaxya.lodica.engine.Live.role == "owner") be.syntaxya.lodica.engine.Live.stop()
+                    else be.syntaxya.lodica.engine.Live.start(ctx)?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }
+                })
                 add(MenuItem("downloads", LodicaIcons.Download, "Downloads") { Ui.screen = Screen.Downloads })
                 add(MenuItem("history", LodicaIcons.History, "History") { Ui.go(Screen.History) })
                 add(MenuItem("qr", LodicaIcons.Link, "QR code") { Ui.qrOpen = true })
