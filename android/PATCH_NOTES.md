@@ -1,3 +1,10 @@
+## 1.22.17
+
+- VPN: Settings > Security & blocking > VPN sends all traffic of the phone through your own qvpn server. Android asks for permission once.
+- Server chat: groups with a password or invites no longer lock you out after a server update, and the app claims your name again by itself.
+- Chat pictures open big when tapped. Sharing a page asks for a live share or just the link.
+- Typing a word followed by / searches the web for it, skipping search words and shortcuts.
+
 ## 1.22.16
 
 - Address bar: a back arrow left of the address while you edit it goes back a page and keeps what you typed. Scrubbing a long address no longer fights the teardrop handle under the cursor.

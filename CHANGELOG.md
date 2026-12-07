@@ -2,6 +2,18 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.17 (versionCode 317)
+
+- Android: VPN: Settings > Security & blocking > VPN sends all traffic of the phone through your own qvpn server. Android asks for permission once.
+- Android: Server chat: groups with a password or invites no longer lock you out after a server update, and the app claims your name again by itself.
+- Android: Chat pictures open big when tapped. Sharing a page asks for a live share or just the link.
+- Android: Typing a word followed by / searches the web for it, skipping search words and shortcuts.
+- Desktop: VPN: Settings > Security & blocking > VPN connects Lodica to your own qvpn server; devices on its network open from Lodica.
+- Desktop: Server chat: groups with a password or invites no longer lock you out after a server update. Chat pictures open big when clicked.
+- Desktop: Share page asks for a live share or just the link. Settings search keeps all results when you pick one.
+- Desktop: Typing a word followed by / searches the web for it, skipping search words and shortcuts. The support page has a cleaner layout.
+- Desktop: PDFs from your files that cannot be read now give up after a while and note the reason in media-debug.log.
+
 ## 1.22.16 (versionCode 316)
 
 - Android: Address bar: a back arrow left of the address while you edit it goes back a page and keeps what you typed. Scrubbing a long address no longer fights the teardrop handle under the cursor.

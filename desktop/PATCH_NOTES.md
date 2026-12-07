@@ -1,3 +1,11 @@
+## 1.22.17
+
+- VPN: Settings > Security & blocking > VPN connects Lodica to your own qvpn server; devices on its network open from Lodica.
+- Server chat: groups with a password or invites no longer lock you out after a server update. Chat pictures open big when clicked.
+- Share page asks for a live share or just the link. Settings search keeps all results when you pick one.
+- Typing a word followed by / searches the web for it, skipping search words and shortcuts. The support page has a cleaner layout.
+- PDFs from your files that cannot be read now give up after a while and note the reason in media-debug.log.
+
 ## 1.22.16
 
 - Sign-up: the mail button offers your saved data or random data. New Settings > Identity & authenticator > Saved data.
