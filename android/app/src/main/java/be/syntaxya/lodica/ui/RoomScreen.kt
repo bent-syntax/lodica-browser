@@ -515,6 +515,7 @@ private fun FileBody(m: RoomMsg) {
     val id = m.fileId ?: return
     var preview by remember(id) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var status by remember(id) { mutableStateOf<String?>(null) }
+    var big by remember(id) { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) Room.scopeIo {
             val ok = runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Room.saveFile(id, it) } == true }.getOrDefault(false)
@@ -537,9 +538,24 @@ private fun FileBody(m: RoomMsg) {
             preview = bytes?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
         }
     }
+    // Tap the picture to see it big: a full-screen view you can close with a tap or Back.
+    if (big) preview?.let { bmp ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { big = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { big = false }) {
+                Image(bmp.asImageBitmap(), m.fileName, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(16.dp).size(40.dp).clip(CircleShape).background(GraphiteRaised.copy(alpha = 0.8f)).clickable { big = false },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(LodicaIcons.Close, "Close", tint = Mist, modifier = Modifier.size(24.dp)) }
+            }
+        }
+    }
     preview?.let { bmp ->
         Box(Modifier.fillMaxWidth().heightIn(max = (260 * Prefs.chatScale / 100f).dp).aspectRatio(bmp.width.toFloat() / bmp.height, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(12.dp))) {
-            Image(bmp.asImageBitmap(), m.fileName, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            Image(bmp.asImageBitmap(), m.fileName, Modifier.fillMaxSize().clickable { big = true }, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             Box(
                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp).clip(CircleShape).background(GraphiteRaised.copy(alpha = 0.8f)).clickable { save.launch(m.fileName.ifBlank { "file" }) },
                 contentAlignment = Alignment.Center,

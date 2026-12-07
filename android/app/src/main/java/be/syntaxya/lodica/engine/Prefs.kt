@@ -666,6 +666,7 @@ object Prefs {
         if (t.isEmpty()) return false
         val schemes = listOf("http://", "https://", "about:", "file://", "data:", "view-source:", "moz-extension://", "resource://")
         if (schemes.any { t.startsWith(it, ignoreCase = true) }) return false
+        if (forcedSearchTerm(t) != null) return true
         if (sitePreference && Regex("^[\\p{L}\\d-]{3,40}$").matches(t) && History.preferredHost(t) != null) return false
         val looksLikeHost = !t.contains(' ') &&
             (Regex("^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(/.*)?$").matches(t) || t.startsWith("localhost") ||
@@ -684,6 +685,8 @@ object Prefs {
         if (t.isEmpty()) return "about:blank"
         val schemes = listOf("http://", "https://", "about:", "file://", "data:", "view-source:", "moz-extension://", "resource://")
         if (schemes.any { t.startsWith(it, ignoreCase = true) }) return applyOwnDns(t)
+        // A trailing "/" after a word forces a web search for it: no search word, keyword shortcut, preferred site or address reading.
+        forcedSearchTerm(t)?.let { return searchUrl(it) }
         searchWordPairs().firstOrNull { it[0] == t.lowercase() }?.let { w ->
             val u = w[1]
             return applyOwnDns(if (schemes.any { u.startsWith(it, ignoreCase = true) }) u else "https://$u")
@@ -698,6 +701,20 @@ object Prefs {
         // Bare IPs (and localhost) rarely have a certificate, so they start on http. A server that redirects to https still wins.
         val scheme = if (isBareIp(t.substringBefore('/'))) "http://" else "https://"
         if (looksLikeHost) return withLanguage(applyOwnDns("$scheme$t"))
+        return searchUrl(t)
+    }
+
+    /** The word to search for when [t] is "word/" (a trailing slash on something that is not an address), else null. */
+    private fun forcedSearchTerm(t: String): String? {
+        if (t.length < 2 || !t.endsWith("/")) return null
+        val body = t.dropLast(1).trim()
+        if (body.isEmpty() || body.contains('/') || body.startsWith("localhost", ignoreCase = true)) return null
+        if (!body.contains(' ') && (body.contains('.') || body.contains(':'))) return null // "github.com/" is still an address
+        return body
+    }
+
+    /** The web search for [t] with the chosen engine (Lodica Search when a server is linked, else the fallback engine). */
+    private fun searchUrl(t: String): String {
         val base = Helper.searchBase
         if (search == SearchEngine.LODICA && base != null && Relay.available)
             return base + "search.html?q=" + android.net.Uri.encode(t) + "&th=" + Helper.themeParam()

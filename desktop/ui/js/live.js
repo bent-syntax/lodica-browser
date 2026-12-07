@@ -48,3 +48,14 @@ async function startLive() {
   if (!r || !r.ok) { toast((r && r.error) || "Could not share this page"); return; }
   toast("Sharing this page live. Stop it from the panel.");
 }
+
+/** Share this page: ask how. A live share shows the page to another person while you stay on the site; or just copy the link. */
+function sharePage() {
+  const t = S.tab || {};
+  return sheet({ title: "Share this page", key: "sharepage" }, (b, L) => {
+    if (S.relayAvail) b.append(h("div", { class: "row click", act: () => { L.close(); startLive(); } }, ico("share"),
+      h("div", { class: "main" }, h("div", { class: "t1", text: "Live share" }), h("div", { class: "t2", text: "The other person sees this page now, in a window, while you stay on this site. They cannot click it." }))));
+    b.append(h("div", { class: "row click", act: () => { navigator.clipboard.writeText(t.url || "").catch(() => {}); L.close(); toast("Link copied"); } }, ico("copy"),
+      h("div", { class: "main" }, h("div", { class: "t1", text: "Copy link" }), h("div", { class: "t2", text: "Just the address of this page" }))));
+  });
+}

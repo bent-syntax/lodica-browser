@@ -29,3 +29,4 @@ relay-token
 /graphify-out/
 desktop-rs/target/
 desktop/native/
+vpn/target/

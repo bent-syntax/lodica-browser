@@ -212,8 +212,14 @@ async function fetchPdf(target, headers, range) {
   // A local file: file:// answers a Range request with the asked bytes but status 200 and no Content-Range, which pdf.js reads as the
   // whole file, so any PDF over its first chunk arrived cut off and showed nothing.
   if (/^file:/i.test(target)) {
-    try { return await localPdf(require("url").fileURLToPath(target), range); }
-    catch { return new Response("Not found", { status: 404 }); }
+    // Reading a file can hang on a locked or cloud-only file: give up after 20 s with a message, and note the reason in media-debug.log.
+    try {
+      const file = require("url").fileURLToPath(target);
+      return await Promise.race([localPdf(file, range), new Promise((_, no) => setTimeout(() => no(new Error("reading the file took too long")), 20000))]);
+    } catch (e) {
+      try { mediaLog("pdf " + String(target).slice(0, 200) + ": " + (e && e.message)); } catch { /* no log */ }
+      return new Response("Could not read the PDF: " + (e && e.message), { status: e && /ENOENT/.test(e.message) ? 404 : 500 });
+    }
   }
   // A remote PDF is downloaded once and every later piece pdf.js asks for comes from memory: asking the server per piece made big PDFs very laggy.
   const kept = pdfKeep.get(target);

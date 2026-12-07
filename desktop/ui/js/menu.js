@@ -56,6 +56,7 @@ function openMenuGrid() {
       cell("ai", "AI chat", () => inv("ai.panel.toggle"), "", !(S.prefs.ai && S.ai && S.ai.connected)),
       cell("settings", "Settings", () => openSettings()),
     ];
+    if (!home) cells.push(cell("share", "Share page", () => sharePage()));
     if (S.relayAvail && !home) cells.push(cell("email", "Hidden email", () => inv("email.fill"), "amber"));
     if (S.relayAvail && !home) {
       const off = (S.prefs.noDummy || []).includes((t.host || "").replace(/^www\./, ""));
@@ -140,7 +141,7 @@ function openMenuList() {
       group(
         row("chat", "Server chat", () => openRoom(), { dis: !relay }),
         row("music", "Spotify & lyrics", () => openMusic()),
-        row("share", "Share page live", () => startLive(), { dis: !relay }),
+        row("share", LIVE.L && LIVE.role === "owner" ? "Stop live share" : "Share page", () => (LIVE.L && LIVE.role === "owner" ? closeLive(false) : sharePage()), { dis: home }),
         row("edit", "Notebook", () => openNotebook(), { dis: !relay }),
         row("phone", "Phone screen", () => openPhoneScreen(), { dis: !relay }),
         row("desktop", "PC to phone", () => openPcScreen(), { dis: !relay || !S.prefs.pcRemote }),

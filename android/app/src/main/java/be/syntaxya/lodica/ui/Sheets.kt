@@ -132,6 +132,31 @@ fun MenuSheet() {
     val tab = TabManager.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun close() { Ui.menuOpen = false }
+    var shareAsk by remember { mutableStateOf(false) }
+    if (shareAsk) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { shareAsk = false },
+        containerColor = GraphiteRaised, titleContentColor = Mist, textContentColor = Muted,
+        title = { Text("Share this page") },
+        text = { Text("A live share lets the other person see this page now, in a small window. Or send just the link.", fontSize = 13.sp) },
+        confirmButton = {
+            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.End) {
+                be.syntaxya.lodica.ui.theme.DlgPrimary(onClick = {
+                    shareAsk = false
+                    be.syntaxya.lodica.engine.Live.start(ctx)?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }
+                    close()
+                }) { Text("Live share") }
+                be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = {
+                    shareAsk = false
+                    tab?.let {
+                        val q = Prefs.searchQuery(it.url)
+                        if (q != null) Prompts.host?.share(q, null, Prefs.publicSearchUrl(q)) else Prompts.host?.share(it.title, null, Prefs.cleanUrl(it.url))
+                    }
+                    close()
+                }) { Text("Share link") }
+            }
+        },
+        dismissButton = { be.syntaxya.lodica.ui.theme.DlgSecondary(onClick = { shareAsk = false }) { Text("Cancel") } },
+    )
     val navTile = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(GraphiteHigh)
 
     ModalBottomSheet(
@@ -160,6 +185,8 @@ fun MenuSheet() {
                     else Icon(LodicaIcons.Reload, "Reload", tint = Mist)
                 }
                 IconButton(modifier = navTile, onClick = {
+                    // With a server linked, sharing asks how: a live share (the other person sees the page now) or just the link.
+                    if (Relay.available && be.syntaxya.lodica.engine.Live.role != "owner") { shareAsk = true; return@IconButton }
                     tab?.let {
                         val q = Prefs.searchQuery(it.url)
                         if (q != null) Prompts.host?.share(q, null, Prefs.publicSearchUrl(q))
@@ -184,11 +211,7 @@ fun MenuSheet() {
                     if (tab?.desktop == true) Amber else Mist) {
                     tab?.let { TabManager.setDesktop(it, !it.desktop) }
                 })
-                if (Relay.available) add(MenuItem("live", LodicaIcons.Share, if (be.syntaxya.lodica.engine.Live.role == "owner") "Stop live share" else "Share page live",
-                    if (be.syntaxya.lodica.engine.Live.role == "owner") Amber else Mist) {
-                    if (be.syntaxya.lodica.engine.Live.role == "owner") be.syntaxya.lodica.engine.Live.stop()
-                    else be.syntaxya.lodica.engine.Live.start(ctx)?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }
-                })
+                if (Relay.available && be.syntaxya.lodica.engine.Live.role != "") add(MenuItem("live", LodicaIcons.Share, "Stop live share", Amber) { be.syntaxya.lodica.engine.Live.stop() })
                 add(MenuItem("downloads", LodicaIcons.Download, "Downloads") { Ui.screen = Screen.Downloads })
                 add(MenuItem("history", LodicaIcons.History, "History") { Ui.go(Screen.History) })
                 add(MenuItem("qr", LodicaIcons.Link, "QR code") { Ui.qrOpen = true })

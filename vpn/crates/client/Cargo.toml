@@ -1,0 +1,13 @@
+[package]
+name = "qvpn-client"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+qvpn-proto = { workspace = true }
+quinn = { workspace = true }
+rustls = { workspace = true }
+tokio = { workspace = true }
+bytes = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }

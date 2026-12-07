@@ -150,6 +150,9 @@ function resolve(input, lodicaAvailable) {
   if (!t) return "about:blank";
   const web = /^https?:\/\//i.test(t);
   if (SCHEMES.some(s => t.toLowerCase().startsWith(s)) && !(web && (/\s/.test(t) || !/^https?:\/\/[^\s/?#]/i.test(t)))) return t.replace(/^[a-z-]+:/i, m => m.toLowerCase());
+  // A trailing "/" after a word forces a web search for it: no search word, keyword shortcut, preferred site or address reading.
+  const forced = forcedSearchTerm(t);
+  if (forced) return searchUrl(forced, lodicaAvailable);
   const word = wordTarget(t);
   if (word) return word;
   // Experimental: one word that names a site you already visit goes straight to the one you visit most (amazon -> amazon.de).
@@ -161,6 +164,20 @@ function resolve(input, lodicaAvailable) {
   const named = hl.includes(".") && hl.split(".").every(l => label.test(l)) && /\p{L}/u.test(hl.split(".").pop());
   const host = !t.includes(" ") && portOk && (hn === "localhost" || named || (ip && hn.split(".").every(n => n <= 255)) || /^\[[0-9a-f:]+\](:\d+)?$/i.test(hp));
   if (host) return withLanguage((hn === "localhost" || isBareIp(hp) ? "http://" : "https://") + t);
+  return searchUrl(t, lodicaAvailable);
+}
+
+/** The word to search for when [t] is "word/" (a trailing slash on something that is not an address), else null. */
+function forcedSearchTerm(t) {
+  if (t.length < 2 || !t.endsWith("/")) return null;
+  const body = t.slice(0, -1).trim();
+  if (!body || body.includes("/") || /^localhost/i.test(body)) return null;
+  if (!/\s/.test(body) && /[.:]/.test(body)) return null; // "github.com/" is still an address
+  return body;
+}
+
+/** The web search for [t] with the chosen engine. */
+function searchUrl(t, lodicaAvailable) {
   const want = p.search || "GOOGLE";
   let engine = ENGINES[want] || ENGINES.GOOGLE;
   if (want === "LODICA" && !lodicaAvailable) engine = ENGINES[p.searchFallback] || ENGINES.GOOGLE;

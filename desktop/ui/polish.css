@@ -463,3 +463,23 @@ body.docked .layer.settings-tab:not(.nb-dock){right:360px}
 .tour-card .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .pill .pib.zoom{width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--accent-ink,var(--amber))}
 .live-img{display:none;width:calc(100% - 24px);margin:6px 12px;border-radius:12px;border:1px solid var(--line);background:#000;object-fit:contain;max-height:60vh;pointer-events:none}
+.sp-hit.on{background:var(--hover2);border-color:var(--amber)}
+/* Contact support: a centred column instead of a stretched full-window form */
+.sheet.sup-full .sh-body{display:flex;justify-content:center;overflow-y:auto}
+.sheet.sup-full .sup{max-width:720px;width:100%;margin:0 auto;padding:24px 24px 40px;gap:18px}
+.sup-intro{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:flex;flex-direction:column;gap:6px}
+.sup-h{font-size:20px;font-weight:600;margin:0}
+.sup-intro .t2{font-size:14px;line-height:1.5;color:var(--muted)}
+.sup-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.sup-step{text-align:center;padding:7px 4px;border-radius:8px;font-size:12px;background:var(--raised);border:1px solid var(--line);color:var(--muted)}
+.sup-step.past{color:var(--text);border-color:var(--amber)}
+.sup-step.now{background:var(--amber);border-color:var(--amber)}
+.sup-log{gap:12px;max-height:none}
+.sup-msg{max-width:88%;background:var(--raised);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:10px 14px}
+.sup-msg.me{background:color-mix(in srgb,var(--amber) 14%,var(--raised));border-color:color-mix(in srgb,var(--amber) 40%,var(--line));border-radius:12px 12px 4px 12px}
+.sup-who{font-weight:600;font-size:12px;margin-bottom:4px}
+.sup-note{background:color-mix(in srgb,var(--amber) 12%,var(--raised));border-radius:8px;padding:10px 14px;font-size:14px;color:var(--text)}
+.sup-ta{min-height:140px;font-size:15px;line-height:1.5;padding:14px 16px}
+.sup-row{gap:10px}
+.sup-cats{gap:8px}
+.sup-cat{padding:7px 16px;border-radius:999px}

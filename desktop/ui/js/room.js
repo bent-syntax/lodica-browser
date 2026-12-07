@@ -92,6 +92,20 @@ const ROOM_PREVIEW = new Map();
 function roomSave(f) {
   inv("room.save", f.id, f.name).then((ok) => { if (ok) toast("Saved"); else if (ok === false) toast("Download failed"); });
 }
+/** A picture from the chat, big: over everything, any click or Esc closes it, with a download button. */
+function roomLightbox(u, f) {
+  return openLayer({ key: "imgbig", dim: true, onEsc: () => {} }, (L) => {
+    const close = () => L.close();
+    L.onEsc = close;
+    const img = h("img", { src: u, alt: f.name, style: "max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.6)" });
+    img.addEventListener("click", (e) => e.stopPropagation());
+    return h("div", { class: "imgbig", style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:32px", act: close },
+      img,
+      h("div", { style: "position:absolute;top:12px;right:12px;display:flex;gap:8px" },
+        h("button", { class: "ib", title: "Download", "aria-label": "Download", style: "background:rgba(17,24,39,.7);color:#fff;border-radius:999px", act: (e) => { e.stopPropagation(); roomSave(f); } }, ico("download")),
+        h("button", { class: "ib", title: "Close", "aria-label": "Close", style: "background:rgba(17,24,39,.7);color:#fff;border-radius:999px", act: (e) => { e.stopPropagation(); close(); } }, ico("close"))));
+  });
+}
 function roomFile(f) {
   if (/^image\//.test(f.type)) {
     const box = h("div", { style: "position:relative;display:inline-block;max-width:100%;min-width:96px;min-height:96px;border-radius:12px;overflow:hidden;background:var(--raised,#33363C)" + (f.w && f.h ? ";aspect-ratio:" + f.w + "/" + f.h + ";width:min(100%," + Math.round(f.w) + "px);max-height:calc(260px * var(--chat-scale, 1))" : "") });
@@ -99,6 +113,8 @@ function roomFile(f) {
     const show = (u) => {
       const img = h("img", { src: u, alt: f.name, style: "display:block;max-width:100%;width:" + (f.w && f.h ? "100%;height:100%" : "auto;height:auto") + ";object-fit:contain;max-height:calc(260px * var(--chat-scale, 1))" });
       img.addEventListener("load", () => { box.style.minWidth = box.style.minHeight = ""; });
+      img.style.cursor = "zoom-in";
+      img.addEventListener("click", () => roomLightbox(u, f));
       box.prepend(img);
     };
     box.append(dl);

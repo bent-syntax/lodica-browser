@@ -1,0 +1,26 @@
+#include <winver.h>
+1 24 "qvpn.manifest"
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Syntaxya"
+      VALUE "FileDescription", "qvpn QUIC proxy client"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "InternalName", "qvpn"
+      VALUE "OriginalFilename", "qvpn.exe"
+      VALUE "ProductName", "qvpn"
+      VALUE "ProductVersion", "0.1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

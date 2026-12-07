@@ -1,0 +1,18 @@
+[package]
+name = "qvpn"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+qvpn-proto = { workspace = true }
+qvpn-client = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[build-dependencies]
+embed-resource = "3"

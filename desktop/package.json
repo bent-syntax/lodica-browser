@@ -56,7 +56,8 @@
     ],
     "extraResources": [
       { "from": "../android/app/src/main/assets/extensions/helper/dict", "to": "dict" },
-      { "from": "native/lodica_native.node", "to": "lodica_native.node" }
+      { "from": "native/lodica_native.node", "to": "lodica_native.node" },
+      { "from": "native", "to": ".", "filter": ["qvpn", "qvpn.exe"] }
     ],
     "asar": true,
     "win": {

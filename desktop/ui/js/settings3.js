@@ -45,8 +45,11 @@ function setFindList(q) {
   const hits = setFindHits(q);
   if (!hits.length) return h("div", { class: "sp-none", text: "No setting matches" });
   return h("div", { class: "sp-hits" }, hits.map((x) => h("button", { class: "sp-hit", act: () => {
-    SET.find = ""; SET.tab = x.id; renderSettings();
+    // The results stay on the left while the picked setting shows on the right, so the other results are still there to pick.
+    SET.hitTab = x.id; SET.hitTitle = x.title; renderSettings();
     setTimeout(() => {
+      document.querySelectorAll(".sp-hit.on").forEach((e) => e.classList.remove("on"));
+      const hitBtns = Array.from(document.querySelectorAll(".sp-hit")); const mine = hitBtns.find((e) => (e.querySelector(".hit-t") || {}).textContent === x.title && (e.querySelector(".hit-p") || {}).textContent === x.label); if (mine) mine.classList.add("on");
       const row = Array.from(SET.L.body.querySelectorAll(".set-row")).find((r) => { const t = r.querySelector(".t1"); return t && t.textContent === x.title; });
       if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500); }
     }, 30);
@@ -60,7 +63,7 @@ function setTabBody(tab) {
     case "start": return [secStart()];
     case "link": return [secPcTabs()];
     case "privacy": return [secPrivacy()];
-    case "security": return [secBlocking(), secHttps()];
+    case "security": return [secBlocking(), secHttps(), secVpn()].flat();
     case "data": return [secData(), secApps(), secExtensions(), secDownloads()].flat();
     case "controls": return [secKeys()];
     case "server": return secServer();
@@ -606,4 +609,29 @@ function savedDataForm() {
   box.append(h("button", { class: "btn primary", text: "Save", act: async () => { const v = {}; for (const [k] of FIELDS) v[k] = inputs[k].value; await inv("profile.set", v); toast("Saved"); } }));
   inv("profile.get").then((p) => { for (const [k] of FIELDS) inputs[k].value = (p && p[k]) || ""; });
   return box;
+}
+
+// VPN (qvpn): connect Lodica to your own qvpn server. While connected every page goes through it, so devices on the server's network (for
+// example its Tailscale) can be reached. Only Lodica is routed; the rest of the computer is untouched.
+function secVpn() {
+  const box = h("div", { class: "set-form", style: "display:flex;flex-direction:column;gap:8px;padding:4px 16px 12px" });
+  const link = h("input", { class: "field", type: "password", placeholder: "qvpn://… link from your server", "aria-label": "VPN link", autocomplete: "off" });
+  const status = h("div", { class: "set-note", text: "" });
+  const draw = (st) => {
+    st = st || {};
+    const on = st.status === "on", busy = st.status === "connecting";
+    status.textContent = !st.available ? "This build has no VPN program." : on ? "Connected. Lodica pages go through your VPN." : busy ? "Connecting…" : st.error ? st.error : st.hasLink ? "Saved link " + (st.link || "") + ". Not connected." : "Paste the link your server gave you, then connect.";
+    status.style.color = st.error && !on ? "var(--danger)" : "";
+    clear(box);
+    box.append(h("div", { class: "set-note", text: "Lodica as a VPN, using your own qvpn server. Anything the server can reach, like devices on its Tailscale, opens from Lodica while connected. Only Lodica is routed." }), status);
+    if (!st.hasLink || st.status === "error") box.append(link);
+    box.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+      on || busy ? h("button", { class: "btn", text: "Disconnect", act: async () => draw(await inv("vpn.disconnect")) })
+        : h("button", { class: "btn primary", text: "Connect", act: async () => { status.textContent = "Connecting…"; draw(await inv("vpn.connect", link.value || "")); } }),
+      st.hasLink ? h("button", { class: "btn", text: "Forget link", act: async () => draw(await inv("vpn.clear")) }) : null));
+    if (st.hasLink) box.append(setRow("Connect when Lodica starts", "", toggleEl(!!st.auto), async () => { await inv("vpn.auto", !st.auto); draw(await inv("vpn.state")); }));
+  };
+  inv("vpn.state").then(draw);
+  if (!S._vpnOn) { S._vpnOn = true; window.lodica.on("vpn", (st) => { if (box.isConnected) draw(st); }); }
+  return [secHead("VPN", "vpn"), box];
 }

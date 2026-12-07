@@ -15,7 +15,7 @@ function showSettings(section) {
   SET.L = openLayer({ key: "settings", cls: "spage-layer settings-tab", dim: false, onClose: () => { SET.L = null; document.removeEventListener("keydown", setSlash, true); if (isSettingsTab(S.tab)) inv("tab.close", S.tab.id); } }, (L) => {
     L.nav = h("div", { class: "sp-nav" });
     const find = h("input", { class: "sp-find", type: "search", placeholder: "Find a setting", "aria-label": "Find a setting", value: SET.find || "",
-      on: { input: (e) => { SET.find = e.target.value.trim(); renderSettings(); } } });
+      on: { input: (e) => { SET.find = e.target.value.trim(); SET.hitTab = null; renderSettings(); } } });
     L.findEl = find;
     L.side = h("nav", { class: "sp-side" }, h("div", { class: "sp-title", text: "Settings" }),
       h("div", { class: "sp-findbox" }, ico("search"), find, h("kbd", { text: "/" })), L.nav,
@@ -63,7 +63,12 @@ function renderSettings() {
   const b = SET.L.body, top = b.scrollTop;
   clear(b); clear(SET.L.nav);
   $("#sp-title", SET.L.el).textContent = SET.find ? "Search results" : (SET_TABS.find((t) => t[0] === SET.tab) || SET_TABS[0])[1];
-  if (SET.find) { SET.shownTab = null; add(SET.L.nav, [setFindList(SET.find)]); add(b, [h("div", { class: "set-pane" }, h("div", { class: "set-note", text: "Pick a result on the left." }))]); b.scrollTop = 0; return; }
+  if (SET.find) {
+    SET.shownTab = null; add(SET.L.nav, [setFindList(SET.find)]);
+    if (SET.hitTab) { const pane = h("div", { class: "set-pane in" }, setTabBody(SET.hitTab)); cardify(pane); add(b, [pane]); }
+    else { add(b, [h("div", { class: "set-pane" }, h("div", { class: "set-note", text: "Pick a result on the left." }))]); b.scrollTop = 0; }
+    return;
+  }
   add(SET.L.nav, [setTabBar()]);
   const pane = h("div", { class: "set-pane" + (SET.shownTab === SET.tab ? "" : " in") }, setTabBody(SET.tab));
   SET.shownTab = SET.tab;

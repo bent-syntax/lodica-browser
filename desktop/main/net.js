@@ -187,6 +187,9 @@ function onCompleted(details) {
 }
 
 function proxyConfig() {
+  // Connected to the VPN: every page goes through the local proxy of the bundled qvpn (local addresses stay direct).
+  const vpnRules = require("./vpn").proxyRules();
+  if (vpnRules) return { mode: "fixed_servers", proxyRules: vpnRules, proxyBypassRules: "<local>" };
   if ((prefs.p.routeVps || serverAds()) && relay.available) {
     return { mode: "pac_script", pacScript: "data:application/x-ns-proxy-autoconfig;base64," + Buffer.from(relay.pacScript()).toString("base64") };
   }

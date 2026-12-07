@@ -108,6 +108,12 @@ jobs:
         working-directory: relay/native
         shell: bash
         run: cargo build --release && mkdir -p ../../desktop/native && cp ${{ matrix.lib }} ../../desktop/native/lodica_native.node
+      - name: Build the VPN program (qvpn)
+        shell: bash
+        run: |
+          cargo build --release -p qvpn --manifest-path vpn/Cargo.toml
+          mkdir -p desktop/native
+          cp vpn/target/release/qvpn${{ matrix.os == 'windows-latest' && '.exe' || '' }} desktop/native/
       - name: Build installers
         working-directory: desktop
         shell: bash

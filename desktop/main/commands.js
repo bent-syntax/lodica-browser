@@ -222,6 +222,7 @@ function init(deps) {
   music.init({ tabs, ui, prefs, fetch: (u, o) => net.fetch(u, o) });
   require("./pcscreen").init(d);
   require("./live").init(d);
+  require("./vpn").init({ apply: () => require("./net").applyProxy(), change: () => ui.push("vpn", require("./vpn").state()) });
   const on = (cmd, fn) => ui.handle(cmd, fn);
   on("drawTheme", v => { if (v && typeof v === "object") drawTheme = Object.fromEntries(Object.entries(v).filter(([k, x]) => typeof x === "string" && x.length < 200 && !/[;{}<]/.test(x))); });
   const host = () => cur()?.host || "";
@@ -584,6 +585,11 @@ function init(deps) {
   on("room.remove", r => room.removeChat(str(r)));
   on("room.discover", () => room.discover());
   on("room.users", () => room.users());
+  on("vpn.state", () => require("./vpn").state());
+  on("vpn.connect", (link) => require("./vpn").connect(str(link)));
+  on("vpn.disconnect", () => require("./vpn").disconnect());
+  on("vpn.auto", (v) => require("./vpn").setAuto(!!v));
+  on("vpn.clear", () => require("./vpn").clear());
   on("live.start", () => require("./live").start());
   on("live.watch", (sid) => require("./live").watch(str(sid)));
   on("live.stop", () => require("./live").stop());

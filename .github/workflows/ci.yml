@@ -61,3 +61,12 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+
+  vpn:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test the VPN program (qvpn)
+        run: |
+          cargo build --release -p qvpn --manifest-path vpn/Cargo.toml
+          cargo test -p qvpn-proto --manifest-path vpn/Cargo.toml
