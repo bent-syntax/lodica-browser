@@ -11,10 +11,11 @@ function closeLive(keepSession) {
 function openLivePanel() {
   if (LIVE.L) return LIVE.L;
   closeSidePanels("live");
-  inv("ui.dock", 360);
+  inv("ui.dock", -1);
+  document.body.classList.add("live-half");
   LIVE.L = openLayer({
     key: "live", cls: "spage-layer settings-tab nb-dock live-dock", dim: false,
-    onClose: () => { inv("ui.dock", 0); const was = LIVE.L; LIVE.L = null; if (!(was && was.keep)) inv("live.stop"); },
+    onClose: () => { inv("ui.dock", 0); document.body.classList.remove("live-half"); const was = LIVE.L; LIVE.L = null; if (!(was && was.keep)) inv("live.stop"); },
   }, (L) => {
     LIVE.img = h("img", { class: "live-img", alt: "" });
     LIVE.title = h("div", { class: "t1", text: "" });
@@ -23,7 +24,7 @@ function openLivePanel() {
     const stop = h("button", { class: "chip", text: "Stop", act: () => { closeLive(false); toast("Live sharing stopped"); } });
     return h("div", { class: "spage" }, h("div", { class: "sp-main", style: "display:flex;flex-direction:column;height:100%" },
       h("div", { class: "sp-head" }, h("h2", { text: "Live page" }), ib("close", "Stop", () => closeLive(false))),
-      LIVE.title, LIVE.note, LIVE.img,
+      LIVE.title, LIVE.note, h("div", { class: "live-stage" }, LIVE.img),
       h("div", { style: "display:flex;gap:8px;padding:8px 12px;margin-top:auto" }, open, stop)));
   });
   return LIVE.L;
@@ -39,6 +40,7 @@ function liveUpdate(d) {
   if (!LIVE.L || !LIVE.img) return;
   const viewer = d.role === "viewer";
   LIVE.title.textContent = viewer ? (d.otherName ? d.otherName + " is sharing: " : "") + (d.title || d.host || "") : "Sharing " + (d.title || d.host || "this page");
+  LIVE.img.classList.toggle("phone", d.otherPlat === "phone");
   if (d.other) { LIVE.img.src = "data:image/jpeg;base64," + d.other; LIVE.img.style.display = "block"; LIVE.note.textContent = viewer ? "" : (d.otherName || "The viewer") + " is looking at this:"; }
   else { LIVE.img.style.display = viewer ? "block" : "none"; LIVE.note.textContent = viewer ? "Waiting for the page…" : d.away ? "You left the shared site, so the viewer sees nothing." : "Waiting for someone to join. They get a notice to watch."; }
 }
@@ -46,7 +48,8 @@ function liveUpdate(d) {
 async function startLive() {
   const r = await inv("live.start");
   if (!r || !r.ok) { toast((r && r.error) || "Could not share this page"); return; }
-  toast("Sharing this page live. Stop it from the panel.");
+  if (r.link) navigator.clipboard.writeText(r.link).catch(() => {});
+  toast("Sharing live. Link copied: send it to the other person. Stop it from the panel.");
 }
 
 /** Share this page: ask how. A live share shows the page to another person while you stay on the site; or just copy the link. */

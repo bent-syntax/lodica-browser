@@ -1,7 +1,7 @@
 {
   "name": "lodica-desktop",
   "productName": "Lodica",
-  "version": "1.22.17",
+  "version": "1.22.18",
   "description": "Lodica browser for Windows",
   "author": "Lodica contributors",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "electron-builder": "26.15.3"
   },
   "build": {
+    "afterPack": "scripts/evs-sign.js",
     "electronVersion": "44.10.1",
     "electronDist": "node_modules/electron/dist",
     "appId": "be.syntaxya.lodica",

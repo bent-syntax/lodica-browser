@@ -2,6 +2,13 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.18 (versionCode 318)
+
+- Desktop: Share page live: starting a live share copies a link to send; opening it in Lodica joins the share. On desktop the live window is half the screen, and a phone's page shows in a centred phone frame beside your tab. Needs the server update.
+- Desktop: VPN: a VPN switch in the menu; while connected the system proxy follows the tunnel.
+- Desktop: Spotify: Windows and Linux builds are signed so Widevine licenses are granted.
+- Android: Share page live: starting a live share copies a link to send; opening it joins the share. The phone sends its platform so the desktop shows it in a phone frame. Needs the server update.
+
 ## 1.22.17 (versionCode 317)
 
 - Android: VPN: Settings > Security & blocking > VPN sends all traffic of the phone through your own qvpn server. Android asks for permission once.

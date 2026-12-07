@@ -142,7 +142,7 @@ object Live {
                 return
             }
             if (away || n % 5 == 1) { main.post { away = false }; call(JSONObject().put("action", "state").put("sid", s).put("away", false).put("url", t!!.url).put("title", t.title)) }
-            grab()?.let { Relay.requestBytes("PUT", "/api/live/frame?sid=$s&dev=${dev()}", it, "image/jpeg") }
+            grab()?.let { Relay.requestBytes("PUT", "/api/live/frame?sid=$s&dev=${dev()}&plat=phone", it, "image/jpeg") }
             if (n % 3 == 1) {
                 val (c, b) = Relay.request("GET", "/api/live/info?sid=$s")
                 if (c == 200) { val o = JSONObject(b); if (!o.optBoolean("active")) { stop(); return }; val v = o.optJSONArray("viewers"); viewerDev = v?.optJSONObject(0)?.optString("dev").orEmpty(); main.post { otherName = v?.optJSONObject(0)?.optString("name").orEmpty() } }
@@ -152,7 +152,7 @@ object Live {
                 if (c == 200) BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bm -> main.post { other = bm } }
             }
         } else {
-            if (ok) grab()?.let { Relay.requestBytes("PUT", "/api/live/frame?sid=$s&dev=${dev()}", it, "image/jpeg") }
+            if (ok) grab()?.let { Relay.requestBytes("PUT", "/api/live/frame?sid=$s&dev=${dev()}&plat=phone", it, "image/jpeg") }
             val (c, bytes) = Relay.requestBytes("GET", "/api/live/frame?sid=$s&of=$ownerDev")
             if (c == 404) { stop(); return }
             if (c == 200) BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bm -> main.post { other = bm } }

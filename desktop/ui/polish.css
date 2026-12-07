@@ -462,7 +462,7 @@ body.docked .layer.settings-tab:not(.nb-dock){right:360px}
 .tour-card p{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
 .tour-card .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .pill .pib.zoom{width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--accent-ink,var(--amber))}
-.live-img{display:none;width:calc(100% - 24px);margin:6px 12px;border-radius:12px;border:1px solid var(--line);background:#000;object-fit:contain;max-height:60vh;pointer-events:none}
+.live-img{display:none;width:calc(100% - 24px);margin:6px 12px;border-radius:12px;border:1px solid var(--line);background:#000;object-fit:contain;pointer-events:none}
 .sp-hit.on{background:var(--hover2);border-color:var(--amber)}
 /* Contact support: a centred column instead of a stretched full-window form */
 .sheet.sup-full .sh-body{display:flex;justify-content:center;overflow-y:auto}
@@ -483,3 +483,10 @@ body.docked .layer.settings-tab:not(.nb-dock){right:360px}
 .sup-row{gap:10px}
 .sup-cats{gap:8px}
 .sup-cat{padding:7px 16px;border-radius:999px}
+
+/* Share page live: half the window beside your own tab; a phone's page sits in a centred portrait frame like a tab next to this one */
+body:not(.bt) .layer.settings-tab.nb-dock.live-dock,body.keep.bt .layer.settings-tab.nb-dock.live-dock{width:50vw}
+body.live-half.docked .layer.settings-tab:not(.nb-dock){right:50vw}
+.live-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 12px}
+.live-stage .live-img{width:auto;height:auto;max-width:100%;max-height:100%;margin:0}
+.live-stage .live-img.phone{border:8px solid var(--raised);border-radius:28px;background:#000}

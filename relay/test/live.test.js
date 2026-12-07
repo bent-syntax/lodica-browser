@@ -41,9 +41,9 @@ server.listen(0, '127.0.0.1', async () => {
     assert.strictEqual(f.status, 200); assert.strictEqual(f.headers['x-frame-seq'], '1'); assert.strictEqual(f.buf.length, 104);
     // Bob joins, sends his page back, and Ann can fetch it by his device id.
     assert.strictEqual((await call(port, 'POST', '/api/live', { action: 'join', sid, dev: 'bob00002', name: 'Bob' })).json.viewers, 1);
-    assert.strictEqual((await call(port, 'PUT', `/api/live/frame?sid=${sid}&dev=bob00002`, null, jpeg(50))).status, 200);
+    assert.strictEqual((await call(port, 'PUT', `/api/live/frame?sid=${sid}&dev=bob00002&plat=phone`, null, jpeg(50))).status, 200);
     assert.strictEqual((await call(port, 'GET', `/api/live/frame?sid=${sid}&of=bob00002`)).buf.length, 54);
-    assert.deepStrictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.viewers, [{ dev: 'bob00002', name: 'Bob' }]);
+    assert.deepStrictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.viewers, [{ dev: 'bob00002', name: 'Bob', plat: 'phone' }]);
     // The owner leaving the site marks the session away; only the owner can say so.
     await call(port, 'POST', '/api/live', { action: 'state', sid, dev: 'bob00002', away: true });
     assert.strictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.away, false);

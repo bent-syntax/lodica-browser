@@ -192,10 +192,12 @@ function wire(t, wc) {
     snapshot(t);
     if (!t.private && !isErr) history.add(url);
     persist(); pushTab(t);
+    require("./live").fromUrl(navUrl);
     require("./qrhover").invalidate(wc); // a decoded QR belongs to the old page, never reuse it after navigation
   });
   wc.on("did-navigate-in-page", (_, url, isMainFrame) => {
     if (!isMainFrame) return;
+    require("./live").fromUrl(url);
     if (isSettingsUrl(url)) url = SETTINGS;
     t.url = url; t.host = hostOf(url);
     t.origin = "";

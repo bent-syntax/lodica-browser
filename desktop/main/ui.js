@@ -63,7 +63,7 @@ function sendToLyrics(event, data) {
 function setPanelWidth(w) { panelW = Math.max(0, Math.round(w) || 0); fit(); }
 const panelWidth = () => panelW;
 /** Width the support chat takes on the right; the page shrinks like it does for the AI panel. */
-function setDockWidth(w) { dockW = Math.max(0, Math.round(w) || 0); fit(); }
+function setDockWidth(w) { dockW = w < 0 ? Math.round(size().width / 2) : Math.max(0, Math.round(w) || 0); fit(); }
 
 function handle(cmd, fn) { handlers.set(cmd, fn); }
 

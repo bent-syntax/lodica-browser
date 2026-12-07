@@ -1,3 +1,7 @@
+## 1.22.18
+
+- Share page live: starting a live share copies a link to send; opening it joins the share. The phone sends its platform so the desktop shows it in a phone frame. Needs the server update.
+
 ## 1.22.17
 
 - VPN: Settings > Security & blocking > VPN sends all traffic of the phone through your own qvpn server. Android asks for permission once.

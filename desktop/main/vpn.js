@@ -50,7 +50,7 @@ async function connect(link) {
   const until = Date.now() + 20000;
   while (proc && Date.now() < until) {
     const up = await new Promise((ok) => { const c = net.connect(port, "127.0.0.1"); c.once("connect", () => { c.destroy(); ok(true); }); c.once("error", () => ok(false)); });
-    if (up) { set("on"); applyAll(); return state(); }
+    if (up) { set("on"); applyAll(); systemProxy(true); return state(); }
     await new Promise((r) => setTimeout(r, 300));
   }
   if (proc) { stopping = true; try { proc.kill(); } catch { /* gone */ } set("error", last || "Could not reach the VPN server"); }
@@ -58,6 +58,7 @@ async function connect(link) {
 }
 
 function disconnect() {
+  systemProxy(false);
   stopping = true;
   if (proc) { try { proc.kill(); } catch { /* gone */ } }
   proc = null; port = 0;
@@ -66,12 +67,19 @@ function disconnect() {
   return state();
 }
 
+/** "Full device" as far as a program without admin rights can: while connected the user's system proxy points at the tunnel too, so other apps that follow it go through the VPN. */
+function systemProxy(on) {
+  const bin = binary();
+  if (!bin || (on && !port)) return;
+  try { spawn(bin, on ? ["on", "--listen", "127.0.0.1:" + port] : ["off"], { windowsHide: true, stdio: "ignore" }).on("error", () => {}); } catch { /* no program */ }
+}
+
 let applyAll = () => {};
 const state = () => ({ status, error, auto: !!store.loadSecret("vpnAuto", false), hasLink: !!getLink(), link: getLink() ? "qvpn://…" + getLink().replace(/^.*@/, "@").replace(/\?pin=.*/, "") : "", available: !!binary() });
 
 function init({ apply, change }) {
   applyAll = apply || applyAll; onChange = change || onChange;
-  try { require("electron").app.on("before-quit", () => { stopping = true; if (proc) { try { proc.kill(); } catch { /* gone */ } } }); } catch { /* tests run without electron */ }
+  try { require("electron").app.on("before-quit", () => { if (proc) systemProxy(false); stopping = true; if (proc) { try { proc.kill(); } catch { /* gone */ } } }); } catch { /* tests run without electron */ }
   if (store.loadSecret("vpnAuto", false) && getLink()) connect().catch(() => {});
 }
 const setAuto = (on) => { store.saveSecret("vpnAuto", !!on); return true; };

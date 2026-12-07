@@ -1,3 +1,9 @@
+## 1.22.18
+
+- Share page live: starting a live share copies a link to send; opening it in Lodica joins the share. On desktop the live window is half the screen, and a phone's page shows in a centred phone frame beside your tab. Needs the server update.
+- VPN: a VPN switch in the menu; while connected the system proxy follows the tunnel.
+- Spotify: Windows and Linux builds are signed so Widevine licenses are granted.
+
 ## 1.22.17
 
 - VPN: Settings > Security & blocking > VPN connects Lodica to your own qvpn server; devices on its network open from Lodica.

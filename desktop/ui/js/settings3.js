@@ -635,3 +635,15 @@ function secVpn() {
   if (!S._vpnOn) { S._vpnOn = true; window.lodica.on("vpn", (st) => { if (box.isConnected) draw(st); }); }
   return [secHead("VPN", "vpn"), box];
 }
+
+// The VPN toggle in the menu: connect or disconnect; without a saved link it opens the VPN settings.
+async function toggleVpn() {
+  const st = S.vpn = (await inv("vpn.state")) || {};
+  if (st.status === "on" || st.status === "connecting") { S.vpn = await inv("vpn.disconnect"); toast("VPN off"); return; }
+  if (!st.hasLink) { openSettings("security"); return; }
+  toast("Connecting the VPN…");
+  S.vpn = await inv("vpn.connect", "");
+  toast(S.vpn && S.vpn.status === "on" ? "VPN on" : (S.vpn && S.vpn.error) || "Could not connect the VPN");
+}
+window.lodica.on("vpn", (st) => { S.vpn = st; });
+inv("vpn.state").then((st) => { S.vpn = st; }).catch(() => {});

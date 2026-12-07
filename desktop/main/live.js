@@ -42,7 +42,7 @@ async function start() {
   seen.add(st.sid);
   loop();
   push({ other: null, url: t.url, title: t.title || "" });
-  return { ok: true, sid: st.sid };
+  return { ok: true, sid: st.sid, link: t.url.split('#')[0] + '#lodica-live=' + st.sid };
 }
 
 /** Watch someone's shared page: the window appears at once and follows their page. */
@@ -51,7 +51,7 @@ async function watch(sid) {
   const [status, body] = await post({ action: "join", sid });
   if (status !== 200) return { ok: false, error: "That share has ended" };
   const v = JSON.parse(body);
-  st = { role: "viewer", sid, host: hostOf(v.url), ownerDev: v.owner.dev, ownerName: v.owner.name, url: v.url, title: v.title };
+  st = { role: "viewer", sid, otherPlat: v.owner.plat || "", host: hostOf(v.url), ownerDev: v.owner.dev, ownerName: v.owner.name, url: v.url, title: v.title };
   seen.add(sid);
   loop();
   return { ok: true };
@@ -85,26 +85,26 @@ async function tick() {
       if (!on) { if (!mine.away) { mine.away = true; await post({ action: "state", sid: mine.sid, away: true }); push({ away: true }); } return; }
       if (mine.away || ticks % 5 === 1) { mine.away = false; await post({ action: "state", sid: mine.sid, away: false, url: t.url, title: t.title || "" }); }
       const jpeg = await grab();
-      if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id(), 10000, jpeg);
+      if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id() + "&plat=desktop", 10000, jpeg);
       // What the viewer is looking at: the first viewer's own pictures.
       if (ticks % 3 === 1) {
         const [s, b] = await relay.request("GET", "/api/live/info?sid=" + mine.sid, 8000);
-        if (s === 200) { const info = JSON.parse(b); if (!info.active) { await stop(); return; } mine.viewer = info.viewers[0] ? info.viewers[0].dev : ""; mine.viewerName = info.viewers[0] ? info.viewers[0].name : ""; }
+        if (s === 200) { const info = JSON.parse(b); if (!info.active) { await stop(); return; } mine.viewer = info.viewers[0] ? info.viewers[0].dev : ""; mine.viewerName = info.viewers[0] ? info.viewers[0].name : ""; mine.otherPlat = info.viewers[0] ? info.viewers[0].plat : ""; }
       }
       let other = null;
       if (mine.viewer) { const [s, buf] = await relay.requestRaw("GET", "/api/live/frame?sid=" + mine.sid + "&of=" + mine.viewer, 8000); if (s === 200) other = buf.toString("base64"); }
-      push({ away: false, url: t.url, title: t.title || "", other, otherName: mine.viewerName || "" });
+      push({ away: false, url: t.url, title: t.title || "", other, otherName: mine.viewerName || "", otherPlat: mine.otherPlat || "" });
     } else {
       // Viewer: send my own page back, fetch the sharer's.
-      if (active) { const jpeg = await grab(); if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id(), 10000, jpeg); }
+      if (active) { const jpeg = await grab(); if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id() + "&plat=desktop", 10000, jpeg); }
       const [s, buf] = await relay.requestRaw("GET", "/api/live/frame?sid=" + mine.sid + "&of=" + mine.ownerDev, 8000);
       if (s === 404) { await stop(); return; }
       let away = false, url = mine.url, title = mine.title;
       if (ticks % 3 === 1) {
         const [is, ib] = await relay.request("GET", "/api/live/info?sid=" + mine.sid, 8000);
-        if (is === 200) { const info = JSON.parse(ib); if (!info.active) { await stop(); return; } away = info.away; mine.url = info.url; mine.title = info.title; mine.away = away; }
+        if (is === 200) { const info = JSON.parse(ib); if (!info.active) { await stop(); return; } away = info.away; mine.url = info.url; mine.title = info.title; mine.away = away; mine.otherPlat = info.owner.plat || ""; }
       }
-      push({ away: mine.away, url: mine.url, title: mine.title, other: s === 200 ? buf.toString("base64") : null, otherName: mine.ownerName });
+      push({ away: mine.away, url: mine.url, title: mine.title, other: s === 200 ? buf.toString("base64") : null, otherName: mine.ownerName, otherPlat: mine.otherPlat || "" });
     }
   } catch { /* offline for a moment: the next tick tries again */ }
   finally { busy = false; }
@@ -125,5 +125,13 @@ async function discover() {
   } catch { /* offline */ }
 }
 
+/** A shared link ends in #lodica-live=<id>: opening it in Lodica joins that live share (anywhere else it is just the page). */
+function fromUrl(u) {
+  const m = /#lodica-live=([0-9a-f]{12})$/.exec(String(u || ''));
+  if (!m || (st && st.sid === m[1]) || !relay.available) return;
+  seen.add(m[1]);
+  watch(m[1]).then((r) => { if (!r.ok && deps) deps.ui.toast(r.error); });
+}
+
 const state = () => (st ? { role: st.role, sid: st.sid, host: st.host } : null);
-module.exports = { init, start, watch, stop, state, discover };
+module.exports = { init, start, watch, stop, state, discover, fromUrl };

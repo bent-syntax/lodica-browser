@@ -5,7 +5,7 @@
 // goes silent for a while.
 //   POST /api/live            { action: "start", dev, name, url, title } -> { sid }
 //                             { action: "join", sid, dev, name } | { action: "state", sid, dev, away, url?, title? } | { action: "stop", sid, dev }
-//   PUT  /api/live/frame?sid=&dev=   body: one JPEG (the sender's own page)
+//   PUT  /api/live/frame?sid=&dev=&plat=phone|desktop   body: one JPEG (the sender's own page; plat says what device it came from)
 //   GET  /api/live/frame?sid=&of=    -> JPEG of that participant's page (X-Frame-Seq), 204 when there is none yet, 404 when the session is gone
 //   GET  /api/live/list              -> { sessions: [{ sid, owner: { name, dev }, url, title, away, viewers }] }
 //   GET  /api/live/info?sid=         -> { active, owner, url, title, away, viewers: [{ name, dev }] }
@@ -24,7 +24,7 @@ function prune(now = Date.now()) {
   for (const [sid, s] of sessions) if (now - s.owner.at > SESSION_MS) sessions.delete(sid);
 }
 const get = (sid) => { prune(); return sessions.get(id(sid)) || null; };
-const view = (s) => ({ sid: s.sid, owner: { name: s.owner.name, dev: s.owner.dev }, url: s.url, title: s.title, away: !!s.away || Date.now() - (s.frames.get(s.owner.dev)?.at || 0) > FRAME_MS, viewers: s.viewers.size });
+const view = (s) => ({ sid: s.sid, owner: { name: s.owner.name, dev: s.owner.dev, plat: s.frames.get(s.owner.dev)?.plat || '' }, url: s.url, title: s.title, away: !!s.away || Date.now() - (s.frames.get(s.owner.dev)?.at || 0) > FRAME_MS, viewers: s.viewers.size });
 
 async function action(req, res, h) {
   let b;
@@ -72,7 +72,8 @@ async function putFrame(req, res, h) {
   catch (e) { return h.sendText(req, res, e.status || 400, 'bad body', { Connection: 'close' }); }
   if (!b || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return h.sendText(req, res, 400, 'not a jpeg');
   const prev = s.frames.get(dev);
-  s.frames.set(dev, { seq: (prev ? prev.seq : 0) + 1, at: Date.now(), data: b });
+  const plat = q.get('plat') === 'phone' ? 'phone' : q.get('plat') === 'desktop' ? 'desktop' : (prev ? prev.plat : '');
+  s.frames.set(dev, { seq: (prev ? prev.seq : 0) + 1, at: Date.now(), data: b, plat });
   if (dev === s.owner.dev) { s.owner.at = Date.now(); s.away = false; } else s.viewers.get(dev).at = Date.now();
   h.sendJson(req, res, 200, { ok: true });
 }
@@ -96,7 +97,7 @@ function info(req, res, h) {
   const q = new URL(req.url, 'http://x').searchParams;
   const s = get(q.get('sid'));
   if (!s) return h.sendJson(req, res, 200, { active: false });
-  h.sendJson(req, res, 200, { active: true, ...view(s), viewers: [...s.viewers].map(([dev, v]) => ({ dev, name: v.name })) });
+  h.sendJson(req, res, 200, { active: true, ...view(s), viewers: [...s.viewers].map(([dev, v]) => ({ dev, name: v.name, plat: s.frames.get(dev)?.plat || '' })) });
 }
 
 function reset() { sessions.clear(); }
