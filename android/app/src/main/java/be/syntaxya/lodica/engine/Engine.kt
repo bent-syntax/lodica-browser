@@ -42,6 +42,7 @@ object Engine {
         Secret.init(ctx)
         Vault.init(ctx)
         Profile.load()
+        Vpn.init()
         Vaultwarden.init()
         Meter.init(ctx)
         Playback.init(ctx)

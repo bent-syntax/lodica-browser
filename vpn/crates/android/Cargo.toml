@@ -1,0 +1,16 @@
+[package]
+name = "qvpn-android"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+qvpn-proto.workspace = true
+qvpn-client.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+jni = "0.22"
+ipstack = "1.0.1"
+libc = "0.2"

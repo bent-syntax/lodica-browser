@@ -14,3 +14,6 @@
 # Shizuku: SilentInstall calls the private Shizuku.newProcess reflectively.
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.** { *; }
+
+# The qvpn engine is called from Rust by name.
+-keep class be.syntaxya.lodica.engine.QvpnNative { *; }

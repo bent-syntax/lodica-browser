@@ -2,6 +2,7 @@
 // Groups with a password and/or an invite list. Run: node test/chatgroups.test.js (in-process, loopback only)
 const http = require('http');
 const assert = require('assert');
+process.env.LODICA_CHAT_STORE = require('path').join(require('os').tmpdir(), 'lodica-chatgroups-store-' + process.pid + '.json');
 process.env.LODICA_CHATFILE_DIR = require('path').join(require('os').tmpdir(), 'lodica-chatgroups-test-' + process.pid);
 const chat = require('../src/chat');
 
@@ -70,6 +71,12 @@ server.listen(0, '127.0.0.1', async () => {
     assert.strictEqual((await call(port, 'POST', '/api/chat/group', { room: G, name: 'Ann', id: ID.Ann, password: '', invite: ['Cy'] })).json.password, false);
     assert.strictEqual((await call(port, 'POST', '/api/chat/group/join', { room: G, name: 'Cy', id: ID.Cy })).status, 200);
     assert.strictEqual((await call(port, 'POST', '/api/chat/group/join', { room: G, name: 'Dee', id: ID.Dee })).status, 403);
+
+    // A relay restart keeps groups and name claims: after it, members still get in and strangers still do not.
+    chat.load(); chat.save(); chat.reset(); chat.load();
+    assert.strictEqual((await call(port, 'GET', `/api/chat?room=${G}&${as('Bob')}`)).status, 200);
+    assert.strictEqual((await call(port, 'GET', `/api/chat?room=${G}&name=Bob&id=${ID.Cy}`)).status, 403);
+    assert.strictEqual((await call(port, 'GET', `/api/chat?room=${G}&${as('Dee')}`)).status, 403);
 
     // Password only: no invite needed, five wrong guesses lock the guesser out for a while.
     const P = 'grp:pw only';

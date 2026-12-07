@@ -338,6 +338,8 @@ fun SettingsScreen() {
             Spacer(Modifier.height(8.dp))
                 }
                 7 -> {
+                    Section("VPN")
+                    VpnSection()
                     Section("Mode")
             ModeRows(Prefs.mode) { Prefs.updateMode(it) }
 
@@ -1526,6 +1528,46 @@ internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Full-device VPN through your own qvpn server: every app on the phone, not just Lodica. Android asks for consent once. */
+@Composable
+private fun VpnSection() {
+    val ctx = LocalContext.current
+    val vpn = be.syntaxya.lodica.engine.Vpn
+    var link by remember { mutableStateOf("") }
+    var linkError by remember { mutableStateOf<String?>(null) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) vpn.start(ctx) else { vpn.state = "off"; vpn.error = "VPN permission was not given" }
+    }
+    val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh)
+    Text(
+        "Sends all traffic of this phone through your own qvpn server, not just Lodica. Devices on the server's network, such as its Tailscale, become reachable. Android asks for permission once.",
+        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+    )
+    val text = when (vpn.state) {
+        "on" -> "Connected. All traffic goes through your VPN."
+        "connecting" -> "Connecting…" + if (vpn.error.isNotEmpty()) " (${vpn.error})" else ""
+        "error" -> vpn.error.ifEmpty { "Could not connect" }
+        else -> if (vpn.hasLink) "Link saved. Not connected." else "Paste the link your server gave you."
+    }
+    Text(text, color = if (vpn.state == "error") Danger else Mist, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!vpn.hasLink) {
+            OutlinedTextField(link, { link = it; linkError = null }, Modifier.fillMaxWidth(), singleLine = true, colors = colors,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                label = { Text("qvpn:// link", color = Muted) }, isError = linkError != null,
+                supportingText = linkError?.let { { Text(it, color = Danger) } })
+            DlgPrimary(onClick = { if (vpn.saveLink(link)) link = "" else linkError = "That is not a qvpn link" }, modifier = Modifier.fillMaxWidth(), enabled = link.isNotBlank()) { Text("Save link") }
+        } else {
+            if (vpn.state == "on" || vpn.state == "connecting") DlgPrimary(onClick = { vpn.stop(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Disconnect") }
+            else DlgPrimary(onClick = {
+                val i = vpn.consent(ctx)
+                if (i != null) consent.launch(i) else vpn.start(ctx)
+            }, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+            DlgSecondary(onClick = { vpn.forget(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Forget link") }
+        }
+    }
+}
+
 /** Details for sign-up forms. Stay on this phone, encrypted; used only when you choose "Saved data" on a sign-up page. */
 @Composable
 private fun SavedDataSection() {
@@ -2003,6 +2045,7 @@ private val SettingsIndex = listOf(
     SettingsEntry("Clear site data", 6, "cookies cache storage"),
     SettingsEntry("Controls and gestures", 9, "toggles buttons swipe"),
     SettingsEntry("Hidden email", 11, "alias sign-up dummy"),
+    SettingsEntry("VPN", 7, "qvpn tunnel tailscale full device server"),
     SettingsEntry("Saved data", 12, "profile name email phone address sign-up autofill"),
     SettingsEntry("Passwords", 6, "logins vault"),
     SettingsEntry("Authenticator", 12, "totp 2fa codes google migration qr"),

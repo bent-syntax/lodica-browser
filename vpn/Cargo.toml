@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/proto", "crates/client", "crates/desktop"]
+members = ["crates/proto", "crates/client", "crates/desktop", "crates/android"]
 
 [workspace.dependencies]
 qvpn-proto = { path = "crates/proto" }

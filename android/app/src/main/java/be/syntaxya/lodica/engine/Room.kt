@@ -74,7 +74,10 @@ object Room {
     private fun groupCall(method: String, path: String, body: JSONObject?, done: (JSONObject?, String?) -> Unit) {
         Relay.scope.launch {
             val out: Pair<JSONObject?, String?> = runCatching {
-                val (code, text) = if (body == null) Relay.request(method, path) else Relay.request(method, path, body.toString().toByteArray(), "application/json")
+                fun once() = if (body == null) Relay.request(method, path) else Relay.request(method, path, body.toString().toByteArray(), "application/json")
+                var (code, text) = once()
+                // "unknown device": this device's name claim is missing on the server (it restarted). Claim it again and retry once.
+                if (code == 403 && text.contains("unknown device")) { appCtx?.let { claim(it, name(it)) }; val r = once(); code = r.first; text = r.second }
                 val o = runCatching { JSONObject(text) }.getOrNull()
                 if (code == 200 && o != null) o to null else null to (o?.optString("error")?.takeIf { it.isNotEmpty() } ?: if (code == 429) "Slow down a little" else "The server answered $code")
             }.getOrElse { null to "Could not reach the server" }
@@ -509,6 +512,8 @@ object Room {
                     val rq = (if (room.isEmpty()) "" else "&room=" + java.net.URLEncoder.encode(room, "UTF-8")) + auth()
                     val q = if (last < 0) "?" + rq.drop(1) else "?after=$last&wait=20$rq"
                     val (code, body) = Relay.request("GET", "/api/chat$q", readTimeoutMs = 35_000)
+                    // 403 on a locked group: the server may have lost this device's name claim (older servers kept claims in memory only), so claim again.
+                    if (code == 403) appCtx?.let { claim(it, name(it)) }
                     if (code != 200) throw java.io.IOException("server answered $code")
                     val o = JSONObject(body)
                     val arr: JSONArray = o.optJSONArray("messages") ?: JSONArray()

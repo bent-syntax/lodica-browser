@@ -132,6 +132,9 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_planner" />
         </receiver>
+        <service android:name=".engine.LodicaVpnService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
+        </service>
         <service android:name=".engine.ChatService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
         <service android:name=".engine.RemoteControl" android:exported="true" android:label="Lodica remote control"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

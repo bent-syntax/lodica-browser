@@ -30,3 +30,4 @@ relay-token
 desktop-rs/target/
 desktop/native/
 vpn/target/
+android/app/src/main/jniLibs/

@@ -66,6 +66,7 @@ function save() {
   const snap = {
     v: 1, seq, log, seen: entries(seen), osOf: entries(osOf), faceOf: entries(faceOf), artOf: entries(artOf), handsOf: entries(handsOf), bubbleOf: entries(bubbleOf),
     reads: [...reads].map(([room, m]) => [room, entries(m)]),
+    claims: [...claims].map(([k, c]) => [k, { id: c.id, at: c.at, name: c.name }]),
     groups: [...groups].map(([room, g]) => [room, { owner: g.owner, salt: g.salt, hash: g.hash, inviteOnly: g.inviteOnly, members: [...g.members], invited: [...g.invited] }]),
   };
   try {
@@ -92,6 +93,8 @@ function load() {
   prune();
   const fill = (map, list) => { for (const e of Array.isArray(list) ? list : []) if (Array.isArray(e) && typeof e[0] === 'string') map.set(e[0], e[1]); };
   fill(seen, s.seen); fill(osOf, s.osOf); fill(faceOf, s.faceOf); fill(artOf, s.artOf); fill(handsOf, s.handsOf); fill(bubbleOf, s.bubbleOf);
+  // Name claims survive a restart too: a device keeps proving who it is to its groups after every server update.
+  for (const [k, c] of Array.isArray(s.claims) ? s.claims : []) if (typeof k === 'string' && c && typeof c.id === 'string') claims.set(k, { id: c.id, at: Number(c.at) || Date.now(), name: String(c.name || '') });
   for (const [room, g] of Array.isArray(s.groups) ? s.groups : []) {
     if (typeof room === 'string' && g && typeof g.owner === 'string') groups.set(room, { owner: g.owner, salt: g.salt || '', hash: g.hash || '', inviteOnly: !!g.inviteOnly, members: new Set(g.members || []), invited: new Set(g.invited || []) });
   }
@@ -347,6 +350,7 @@ function claim(req, res, url, h) {
   // One name per device: the old name leaves the claims and the user list, so renamed devices do not linger as ghosts.
   for (const [k, c] of claims) if (c.id === id && k !== key) { claims.delete(k); if (c.name) forget(c.name); }
   claims.set(key, { id, at: now, name });
+  dirty();
   if (claims.size > 2000) claims.delete(claims.keys().next().value);
   touch(name);
   h.sendJson(req, res, 200, { ok: true, name });

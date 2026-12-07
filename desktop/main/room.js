@@ -38,6 +38,8 @@ async function loop(my) {
       const room = state.room;
       const q = last < 0 ? "?" + roomQ(room).slice(1) : `?after=${last}&wait=20${roomQ(room)}`;
       const [status, body] = await relay.request("GET", "/api/chat" + q, 35000);
+      // 403 on a locked group: the server may have lost this device's name claim (older servers kept claims in memory only): claim again.
+      if (status === 403) await claim(state.name);
       if (status !== 200) throw new Error("HTTP " + status);
       const o = JSON.parse(body);
       if (my !== gen) return;
@@ -507,7 +509,9 @@ function watch(onGroup) {
 // --- Protected groups: password and/or invite-only (see relay/src/chat.js) ---
 async function groupCall(method, path, body) {
   try {
-    const [status, text] = await relay.request(method, path, 15000, body);
+    let [status, text] = await relay.request(method, path, 15000, body);
+    // "unknown device": the server lost this device's name claim (it restarted). Claim it again and retry once.
+    if (status === 403 && /unknown device/.test(String(text))) { await claim(state.name); [status, text] = await relay.request(method, path, 15000, body); }
     let o = {}; try { o = JSON.parse(text); } catch { /* not json */ }
     if (status === 200) return o;
     return { ok: false, error: o.error || (status === 429 ? "Slow down a little" : "The server answered " + status) };
