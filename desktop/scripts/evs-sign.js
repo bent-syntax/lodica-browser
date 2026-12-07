@@ -4,7 +4,7 @@ const { spawnSync } = require("child_process");
 
 exports.default = async function (ctx) {
   if (!process.env.EVS_ACCOUNT_NAME || !process.env.EVS_PASSWD) { console.log("evs: no credentials, not signing"); return; }
-  if (ctx.electronPlatformName === "darwin") return;
+  if (ctx.electronPlatformName !== "win32" && ctx.electronPlatformName !== "windows") return; // only Windows builds need VMP signing here
   const py = process.platform === "win32" ? "python" : "python3";
   const run = (args) => {
     const r = spawnSync(py, ["-m", ...args], { stdio: "inherit" });
