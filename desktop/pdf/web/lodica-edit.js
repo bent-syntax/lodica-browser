@@ -127,5 +127,23 @@
     return true;
   }
   const t = setInterval(() => { if (window.PDFViewerApplication && mount()) clearInterval(t); }, 200);
+  // A PDF that has not opened after a few seconds: say why on screen (what the file request answered), so a blank viewer can be traced.
+  setTimeout(async () => {
+    const A = app();
+    if (!A || A.pdfDocument) return;
+    let why = "";
+    try {
+      const file = new URLSearchParams(location.search).get("file") || "";
+      const r = await fetch(file, { headers: { Range: "bytes=0-1023" } });
+      const buf = new Uint8Array(await r.arrayBuffer());
+      why = "Request answered " + r.status + ", " + buf.length + " bytes, starts with " + JSON.stringify(String.fromCharCode(...buf.slice(0, 8))) + ", range " + (r.headers.get("content-range") || "none");
+    } catch (e) { why = "Request failed: " + (e && e.message); }
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:99;background:#2B2E33;color:#ECEDEE;border:1px solid #33363C;border-radius:12px;padding:12px 16px;font:13px system-ui,sans-serif;user-select:text";
+    d.textContent = "This PDF did not open. " + why + " | viewer error: " + String((A.l10n && A.l10n.getL10nId) ? "" : "") + (window.__lodicaPdfErr || "none");
+    document.body.appendChild(d);
+  }, 7000);
+  window.addEventListener("error", (e) => { window.__lodicaPdfErr = (e && e.message) || "error"; });
+  window.addEventListener("unhandledrejection", (e) => { window.__lodicaPdfErr = String((e && e.reason && (e.reason.message || e.reason)) || "rejected"); });
   window.__lodicaPdfEdit = { setMode, start, edits, save, place };
 })();
