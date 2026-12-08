@@ -430,6 +430,13 @@ function watchMedia(wc) {
     const text = String((e && e.message) || "");
     if (/EME|license|widevine|key ?system|CDM|MEDIA_ERR|decrypt|DRM|playback|NotAllowed|Autoplay/i.test(text)) mediaLog("console " + where() + ": " + text.slice(0, 300));
   });
+  // The PDF viewer: note where each viewer page was opened and every error it prints, so a PDF that shows nothing can be traced.
+  wc.on("did-navigate", (_e, url) => { if (/^lodica:[/][/]pdf[/]/i.test(url)) mediaLog("pdf-viewer " + url.slice(0, 300)); else if (/^file:/i.test(url) && /\.pdf($|[?#])/i.test(url)) mediaLog("pdf-opened-as-file " + url.slice(0, 300)); });
+  wc.on("did-fail-load", (_e, code, desc, url) => { if (/pdf/i.test(String(url))) mediaLog("pdf load failed " + code + " " + desc + " " + String(url).slice(0, 200)); });
+  wc.on("console-message", (e) => {
+    const text = String((e && e.message) || ""), lvl = e && e.level;
+    if ((lvl === "error" || lvl === 3 || lvl === 2) && /^lodica:[/][/]pdf/i.test(String((e && e.sourceId) || wc.getURL()))) mediaLog("pdf-console " + text.slice(0, 300));
+  });
   wc.on("render-process-gone", (e, d) => mediaLog("renderer gone " + where() + ": " + (d && d.reason)));
   wc.on("unresponsive", () => mediaLog("unresponsive " + where()));
 }
