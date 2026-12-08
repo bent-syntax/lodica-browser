@@ -1,3 +1,8 @@
+## 1.22.21
+
+- PDFs: the built-in viewer's files are read straight from disk, which should fix a blank viewer for PDFs opened from your computer. If it still fails, a note at the bottom says which file could not load.
+- Zoo: small animals walk along the bottom of web pages and earn coins by themselves. Settings > About > Zoo has the shop and a switch.
+
 ## 1.22.20
 
 - Windows: Lodica now shows under Settings > Default apps as a browser, and Settings > About has a button to make it your default browser.
