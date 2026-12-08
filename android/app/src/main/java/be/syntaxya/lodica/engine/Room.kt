@@ -90,11 +90,26 @@ object Room {
         groupCall("GET", "/api/chat/group?room=" + java.net.URLEncoder.encode(group(name), "UTF-8") + auth(), null) { o, e -> done(o?.let { infoOf(it) }, e) }
 
     /** Creates a protected group, or (as its owner) changes it. */
-    fun groupSet(ctx: Context, name: String, password: String?, inviteOnly: Boolean, invite: List<String>, done: (String?) -> Unit) {
+    fun groupSet(ctx: Context, name: String, password: String?, inviteOnly: Boolean?, invite: List<String>, done: (String?) -> Unit) {
         bind(ctx)
-        val b = JSONObject().put("room", group(name)).put("name", name(ctx)).put("id", deviceId(ctx)).put("inviteOnly", inviteOnly).put("invite", org.json.JSONArray(invite))
+        val b = JSONObject().put("room", group(name)).put("name", name(ctx)).put("id", deviceId(ctx)).put("invite", org.json.JSONArray(invite))
         if (password != null) b.put("password", password)
+        if (inviteOnly != null) b.put("inviteOnly", inviteOnly)
         groupCall("POST", "/api/chat/group", b) { _, e -> done(e) }
+    }
+
+    /** A group this device was invited to and has not joined: shown with a Join button. */
+    class Invite(val room: String, val owner: String, val password: Boolean)
+    val invites = mutableStateListOf<Invite>()
+
+    /** Asks the server which groups invited this device; call it while the chat is open. */
+    fun refreshInvites(ctx: Context) {
+        bind(ctx)
+        groupCall("GET", "/api/chat/invites?" + auth().trimStart('&'), null) { o, _ ->
+            val a = o?.optJSONArray("invites") ?: return@groupCall
+            val list = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Invite(it.optString("room"), it.optString("owner"), it.optBoolean("password")) }
+            invites.clear(); invites.addAll(list)
+        }
     }
 
     fun groupJoin(ctx: Context, name: String, password: String, done: (String?) -> Unit) {

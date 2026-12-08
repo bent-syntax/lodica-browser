@@ -110,6 +110,8 @@ fun RoomScreen() {
     val state = rememberLazyListState()
     val msgs = Room.messages
     var adding by remember { mutableStateOf(false) }
+    var addPeople by remember { mutableStateOf(false) }
+    if (addPeople) AddPeopleDialog(Room.room) { addPeople = false }
     var emojis by remember { mutableStateOf(false) }
     // Only the foreground, screen-on app counts as present: a locked or backgrounded phone must not mark chats read.
     var active by remember { mutableStateOf(false) }
@@ -178,6 +180,9 @@ fun RoomScreen() {
             item {
                 IconButton(onClick = { adding = true }) { Icon(LodicaIcons.Add, "New chat", tint = Amber) }
             }
+            if (Room.room.startsWith("grp:")) item {
+                TextButton(onClick = { addPeople = true }) { Text("Add people", color = Amber, fontSize = 13.sp) }
+            }
         }
         Text(
             Room.error ?: when {
@@ -187,6 +192,8 @@ fun RoomScreen() {
             },
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )
+        LaunchedEffect(Unit) { while (true) { Room.refreshInvites(ctx); delay(10_000) } }
+        Room.invites.forEach { inv -> InviteRow(inv) }
         val myName = Room.name(ctx)
         var costume by remember { mutableStateOf(false) }
         var myFace by remember { mutableStateOf(Room.myFace(ctx)) }
@@ -296,6 +303,61 @@ fun RoomScreen() {
             ) { Icon(LodicaIcons.Forward, "Send", tint = if (text.isNotBlank()) Amber else Muted) }
         }
     }
+}
+
+/** One pending group invitation: Join (asks for the password when the group has one). */
+@Composable
+private fun InviteRow(inv: Room.Invite) {
+    val ctx = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val label = inv.room.removePrefix("grp:")
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${inv.owner} invited you to $label", color = Mist, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            if (inv.password) OutlinedTextField(
+                value = password, onValueChange = { password = it }, singleLine = true, placeholder = { Text("Password", color = Muted, fontSize = 12.sp) },
+                modifier = Modifier.width(120.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh),
+            )
+            TextButton(onClick = {
+                Room.groupJoin(ctx, label, password) { e ->
+                    if (e == null) { Room.addChat(ctx, inv.room); Room.select(inv.room); Room.refreshInvites(ctx) } else error = e
+                }
+            }) { Text("Join", color = Amber) }
+        }
+        error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+    }
+}
+
+/** Invite more people to a group you own: type their device names, separated by commas. */
+@Composable
+private fun AddPeopleDialog(room: String, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    var names by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        containerColor = GraphiteRaised,
+        title = { Text("Add people to ${room.removePrefix("grp:")}", color = Mist) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = names, onValueChange = { names = it }, placeholder = { Text("Names, separated by commas", color = Muted) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Mist, unfocusedTextColor = Mist, cursorColor = Amber, focusedBorderColor = Amber, unfocusedBorderColor = GraphiteHigh),
+                )
+                Text("Only the owner can add people.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            DlgPrimary(enabled = names.isNotBlank(), onClick = {
+                val list = names.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                Room.groupSet(ctx, room.removePrefix("grp:"), null, null, list) { e -> if (e == null) onDone() else error = e }
+            }) { Text("Invite") }
+        },
+        dismissButton = { DlgSecondary(onDone) { Text("Cancel") } },
+    )
 }
 
 @Composable
