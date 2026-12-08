@@ -598,6 +598,7 @@ function init(deps) {
   on("zoom", (dir) => { zoomStep(Number(dir) || 0); return true; });
   on("room.groupInfo", (name) => room.groupInfo(str(name)));
   on("room.groupSet", (name, opts) => room.groupSet(str(name), { password: typeof opts?.password === "string" ? opts.password : undefined, inviteOnly: typeof opts?.inviteOnly === "boolean" ? opts.inviteOnly : undefined, invite: Array.isArray(opts?.invite) ? opts.invite.map(str).slice(0, 50) : undefined, remove: Array.isArray(opts?.remove) ? opts.remove.map(str).slice(0, 50) : undefined }));
+  on("room.invites", () => room.invites());
   on("room.groupJoin", (name, password) => room.groupJoin(str(name), str(password)));
   on("room.groupLeave", (name) => room.groupLeave(str(name)));
   on("notebook.list", () => require("./notebook").list());

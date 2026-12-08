@@ -157,7 +157,19 @@ function onBeforeRequest(details, cb) {
   } catch { reply({}); }
 }
 
+/** A page that is really a PDF (no .pdf in the address, e.g. a school portal download link) opens in the bundled viewer, not Chromium's slow one. */
+function viewPdf(details) {
+  const h = details.responseHeaders || {};
+  const get = (n) => { const k = Object.keys(h).find((x) => x.toLowerCase() === n); return k ? String(h[k]).toLowerCase() : ""; };
+  if (!/^application\/pdf\b/.test(get("content-type")) || /^attachment/.test(get("content-disposition"))) return false;
+  const wc = details.webContents;
+  const target = "lodica://pdf/web/viewer.html?file=" + encodeURIComponent("lodica://pdf/f?u=" + encodeURIComponent(details.url));
+  setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(target).catch(() => {}); });
+  return true;
+}
+
 function onHeadersReceived(details, cb) {
+  if (details.resourceType === "mainFrame" && /^https?:/i.test(details.url) && details.webContents && viewPdf(details)) return cb({ cancel: true });
   if (!blocker || fast() || serverAds() || liteAds() || !/^https?:/i.test(details.url)) return cb({});
   const tab = tabOf(details);
   const page = tab?.host || hostOf(details.url);

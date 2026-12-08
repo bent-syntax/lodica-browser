@@ -522,6 +522,8 @@ function groupInfo(name) { const r = groupJs(name); return groupCall("GET", "/ap
 /** Creates a protected group, or (as its owner) changes it. opts: { password?, inviteOnly?, invite?: [names], remove?: [names] }. */
 function groupSet(name, opts) { return groupCall("POST", "/api/chat/group", { room: groupJs(name), name: state.name, id: deviceId(), ...opts }); }
 function groupJoin(name, password) { return groupCall("POST", "/api/chat/group/join", { room: groupJs(name), name: state.name, id: deviceId(), password: password || undefined }); }
+/** Groups this device was invited to and has not joined: [{ room: "grp:name", owner, password }]. */
+async function invites() { const o = await groupCall("GET", "/api/chat/invites?" + authQ().slice(1)); return Array.isArray(o.invites) ? o.invites : []; }
 function groupLeave(name) { return groupCall("POST", "/api/chat/group/leave", { room: groupJs(name), name: state.name, id: deviceId() }); }
 
-module.exports = { groupInfo, groupSet, groupJoin, groupLeave, _js: { clean: cleanJs, roomQ: roomQJs, isMine: isMineJs, dm: dmJs, group: groupJs, label: labelJs }, state, events, start, stop, send, upload, fetchFile, safeName, setName, setFace, characterOut, adoptCharacter, typing, select, addChat, removeChat, dm, group, label, discover, users, watch, unreadState };
+module.exports = { invites, groupInfo, groupSet, groupJoin, groupLeave, _js: { clean: cleanJs, roomQ: roomQJs, isMine: isMineJs, dm: dmJs, group: groupJs, label: labelJs }, state, events, start, stop, send, upload, fetchFile, safeName, setName, setFace, characterOut, adoptCharacter, typing, select, addChat, removeChat, dm, group, label, discover, users, watch, unreadState };

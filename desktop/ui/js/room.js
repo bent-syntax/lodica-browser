@@ -71,8 +71,8 @@ function openRoom() {
     };
     return h("div", { class: "spage" },
       h("div", { class: "sp-main" },
-        h("div", { class: "sp-head" }, h("h2", { text: "Server chat" }), ib("expand", "Full page", () => { const on = L.el.classList.toggle("room-full"); inv("ui.dock", on ? 0 : 360); }), ib("close", "Close chat", () => L.close())),
-        L.tabs, L.note, L.thread, L.prog, L.who,
+        h("div", { class: "sp-head" }, h("h2", { text: "Server chat" }), ib("copy", "Copy chat", roomCopy), ib("add", "Add people to this group", roomAdd), ib("expand", "Full page", () => { const on = L.el.classList.toggle("room-full"); inv("ui.dock", on ? 0 : 360); }), ib("close", "Close chat", () => L.close())),
+        L.tabs, L.inv = h("div", { style: "display:none;flex-direction:column;gap:6px;padding:0 12px 6px" }), L.note, L.thread, L.prog, L.who,
         L.pick, L.rbar = h("div", { style: "display:none;align-items:center;gap:6px;padding:4px 12px;font-size:13px;color:var(--muted)" }),
         h("div", { class: "ai-in" }, L.name, L.ta, ib("clip", "Send a file (max 5 GB)", attach), ib("smile", "Emojis", togglePick), ib("up", "Send", send))));
   });
@@ -362,6 +362,7 @@ function roomSeen() {
 
 function roomRender() {
   const L = ROOM.L; if (!L) return;
+  if (!L.invAt || Date.now() - L.invAt > 10000) { L.invAt = Date.now(); roomInvites(); }
   if (document.activeElement !== L.name && L.name.value !== (ROOM.state.name || "")) L.name.value = ROOM.state.name || "";
   clear(L.tabs);
   for (const r of ["", ...(ROOM.state.chats || [])]) {
@@ -463,4 +464,62 @@ function roomRender() {
   }
   for (const t of ROOM.state.pending || []) L.thread.append(h("div", { class: "aiq chat-q", style: "opacity:.55", title: "Waiting for the server" }, t, h("div", { style: "font-size:calc(11px * var(--chat-scale, 1))", text: "Waiting for the server…" })));
   if (stick) L.thread.scrollTop = L.thread.scrollHeight;
+}
+
+/** Copies this chat as plain text: "[time] name: message", one line per message (reactions left out). */
+function roomCopy() {
+  const lines = (ROOM.state.messages || []).filter((m) => !m.re).map((m) => {
+    const t = new Date(m.at || Date.now());
+    const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    return "[" + t.toLocaleDateString() + " " + hm + "] " + m.name + ": " + (m.file ? "(file) " + (m.file.name || "") : m.text);
+  });
+  if (!lines.length) { toast("Nothing to copy yet"); return; }
+  navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Chat copied"), () => toast("Could not copy"));
+}
+
+/** Pending group invitations for this device, each with a Join button (asks for the password when the group has one). Checked while the chat is open. */
+async function roomInvites() {
+  const L = ROOM.L; if (!L || !L.inv) return;
+  const list = (await inv("room.invites")) || [];
+  const sig = JSON.stringify(list);
+  if (L.invSig === sig) return;
+  L.invSig = sig; clear(L.inv);
+  L.inv.style.display = list.length ? "flex" : "none";
+  for (const g of list) {
+    const label = g.room.replace(/^grp:/, "");
+    const pw = g.password ? h("input", { class: "field", type: "password", placeholder: "Group password", style: "flex:1;min-width:0" }) : null;
+    const join = h("button", { class: "btn primary", text: "Join" });
+    join.addEventListener("click", async () => {
+      const r = await inv("room.groupJoin", label, pw ? pw.value : "");
+      if (r && r.ok === false) { toast(r.error || "Could not join"); return; }
+      const s = await inv("room.open", "group", label); if (s) { ROOM.state = s; }
+      L.invSig = ""; roomRender(); roomInvites();
+    });
+    L.inv.append(h("div", { style: "display:flex;gap:6px;align-items:center" }, h("span", { style: "flex:1;font-size:13px", text: g.owner + " invited you to " + label }), pw, join));
+  }
+}
+
+/** Add people to the group you are in (you must own it): tap the people online or type names, separated by commas. */
+function roomAdd() {
+  const L = ROOM.L; if (!L || L.form) return;
+  const r = ROOM.state.room || "";
+  if (!r.startsWith("grp:")) { toast("Open a group first, then add people"); return; }
+  const done = () => { L.form.remove(); L.form = null; };
+  const names = h("input", { class: "field", placeholder: "Names, separated by commas" });
+  const go = h("button", { class: "btn primary", text: "Invite" });
+  const send = async () => {
+    const list = names.value.split(",").map((x) => x.trim()).filter(Boolean);
+    if (!list.length) return;
+    const res = await inv("room.groupSet", r.replace(/^grp:/, ""), { invite: list });
+    if (res && res.ok === false) { toast(res.error || "Could not invite"); return; }
+    toast("Invited " + list.join(", ")); done();
+  };
+  go.addEventListener("click", send);
+  names.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); if (e.key === "Escape") done(); });
+  const pick = h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
+  inv("room.users").then((l) => { for (const n of l || []) { const b = h("button", { class: "btn", text: n }); b.addEventListener("click", () => { names.value = names.value ? names.value + ", " + n : n; }); pick.append(b); } });
+  const x = h("button", { class: "btn", text: "Cancel" }); x.addEventListener("click", done);
+  L.form = h("div", { style: "padding:0 12px 6px;display:flex;flex-direction:column;gap:6px" }, names, pick, h("div", { style: "display:flex;gap:6px" }, go, x));
+  L.tabs.after(L.form);
+  names.focus();
 }

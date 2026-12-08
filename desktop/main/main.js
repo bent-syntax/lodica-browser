@@ -162,7 +162,12 @@ function servePdf(req, u) {
     const headers = {};
     const range = req.headers.get("range");
     if (range) headers.Range = range;
-    return fetchPdf(target, headers, range);
+    if (!/^file:/i.test(target)) return fetchPdf(target, headers, range);
+    // Local files: note every request and its outcome in media-debug.log, so a PDF that shows nothing can be traced.
+    return fetchPdf(target, headers, range).then((r) => {
+      try { mediaLog("pdf-file " + String(target).slice(0, 200) + " range=" + (range || "-") + " -> " + r.status + " " + (r.headers.get("content-length") || "")); } catch { /* no log */ }
+      return r;
+    });
   }
   let rel;
   try { rel = decodeURIComponent(u.pathname); } catch { return new Response("Bad request", { status: 400 }); }

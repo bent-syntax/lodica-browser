@@ -561,6 +561,11 @@ async function route(req, res) {
     const h = { sendJson, sendText, readBody };
     return m === 'GET' ? chat.groupGet(req, res, url, h) : chat.groupSet(req, res, clientIp(req), h);
   }
+  if (p === '/api/chat/invites') {
+    if (m !== 'GET') return not('GET, HEAD');
+    if (!authed(req, res)) return;
+    return chat.invites(req, res, url, { sendJson, sendText, readBody });
+  }
   if (p === '/api/chat/group/join' || p === '/api/chat/group/leave') {
     if (m !== 'POST') return not('POST');
     if (!authed(req, res)) return;

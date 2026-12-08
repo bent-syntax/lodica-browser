@@ -29,7 +29,7 @@
     "electron-builder": "26.15.3"
   },
   "build": {
-    "afterPack": "scripts/evs-sign.js",
+    "afterSign": "scripts/evs-sign.js",
     "electronVersion": "44.10.1",
     "electronDist": "node_modules/electron/dist",
     "appId": "be.syntaxya.lodica",

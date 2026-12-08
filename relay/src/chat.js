@@ -268,6 +268,15 @@ function groupGet(req, res, url, h) {
   h.sendJson(req, res, 200, groupInfo(room, g, !g || canAccess(room, name, url.searchParams.get('id'))));
 }
 
+/** GET /api/chat/invites?name=&id= : the groups this device was invited to and has not joined yet. */
+function invites(req, res, url, h) {
+  const name = cleanName(url.searchParams.get('name'));
+  if (!name || !verified(name, url.searchParams.get('id'))) return h.sendJson(req, res, 200, { invites: [] });
+  const k = nkey(name), out = [];
+  for (const [room, g] of groups) if (g.invited.has(k) && !g.members.has(k)) out.push({ room, owner: g.owner, password: !!g.hash });
+  h.sendJson(req, res, 200, { invites: out.slice(0, 50) });
+}
+
 /**
  * POST /api/chat/group { room, name, id, password?, inviteOnly?, invite?: [names] }: creates a protected group, or lets its owner change it.
  * password "" removes the password; inviteOnly makes joining need an invite; `invite` adds names to the invite list. A room that already
@@ -428,4 +437,4 @@ async function postFile(req, res, ip, url, h) {
   h.sendJson(req, res, 200, msg);
 }
 
-module.exports = { get, post, postFile, rooms, users, claim, read, readsOf, face, reset, load, save, groupGet, groupSet, groupJoin, groupLeave };
+module.exports = { get, post, postFile, rooms, users, claim, read, readsOf, face, reset, load, save, groupGet, groupSet, groupJoin, groupLeave, invites };

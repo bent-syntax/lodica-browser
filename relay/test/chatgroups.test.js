@@ -19,6 +19,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/chat/group') return req.method === 'GET' ? chat.groupGet(req, res, url, h) : chat.groupSet(req, res, '9.9.9.9', h);
   if (p === '/api/chat/group/join') return chat.groupJoin(req, res, '9.9.9.8', h);
   if (p === '/api/chat/group/leave') return chat.groupLeave(req, res, '9.9.9.7', h);
+  if (p === '/api/chat/invites') return chat.invites(req, res, url, h);
   if (p === '/api/chat/rooms') return chat.rooms(req, res, h, url);
   if (p === '/api/chat/reads') return chat.readsOf(req, res, url, h);
   if (req.method === 'POST') return chat.post(req, res, '9.9.9.6', h);
@@ -45,6 +46,10 @@ server.listen(0, '127.0.0.1', async () => {
     const made = await call(port, 'POST', '/api/chat/group', { room: G, name: 'Ann', id: ID.Ann, password: 'hunter2', inviteOnly: true, invite: ['Bob'] });
     assert.strictEqual(made.status, 200); assert.ok(made.json.protected && made.json.password && made.json.inviteOnly);
     assert.deepStrictEqual(made.json.members, ['ann']);
+
+    // Bob sees his invitation (and only his); Cy sees none.
+    assert.deepStrictEqual((await call(port, 'GET', `/api/chat/invites?${as('Bob')}`)).json.invites, [{ room: G, owner: 'Ann', password: true }]);
+    assert.deepStrictEqual((await call(port, 'GET', `/api/chat/invites?${as('Cy')}`)).json.invites, []);
 
     // Nobody outside can read, write, list or read the read marks.
     assert.strictEqual((await call(port, 'GET', `/api/chat?room=${G}`)).status, 403);

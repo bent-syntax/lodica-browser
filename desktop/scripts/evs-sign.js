@@ -1,4 +1,4 @@
-// electron-builder afterPack hook: sign the app with castlabs EVS (VMP) so Widevine licenses are granted.
+// electron-builder afterSign hook (runs after the Authenticode signing, which would otherwise invalidate it): sign the app with castlabs EVS (VMP) so Widevine licenses are granted.
 // Runs only when EVS_ACCOUNT_NAME and EVS_PASSWD are set (release CI); local builds are left unsigned.
 const { spawnSync } = require("child_process");
 
