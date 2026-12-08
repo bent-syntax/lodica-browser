@@ -1,3 +1,8 @@
+## 1.22.20
+
+- Server chat: group invites with a Join button, and Add people for groups you own.
+- Live share: starting one copies a link that opens in any browser.
+
 ## 1.22.19
 
 - Server chat: the server now lists group invites. The app screen for them is coming next.

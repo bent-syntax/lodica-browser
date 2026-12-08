@@ -2,6 +2,15 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.20 (versionCode 320)
+
+- Desktop: Windows: Lodica now shows under Settings > Default apps as a browser, and Settings > About has a button to make it your default browser.
+- Desktop: Live share: starting one copies a link that opens in any browser and shows the page read-only, also on a phone frame.
+- Desktop: Server chat: groups you own get invites and Add people on every device.
+- Desktop: A PDF that does not open now says why at the bottom of the viewer.
+- Android: Server chat: group invites with a Join button, and Add people for groups you own.
+- Android: Live share: starting one copies a link that opens in any browser.
+
 ## 1.22.19 (versionCode 319)
 
 - Desktop: Server chat: Copy chat button, a list of group invites with Join, and an Add people button for groups you own. Needs the server update.
