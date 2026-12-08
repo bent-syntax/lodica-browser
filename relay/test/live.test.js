@@ -13,6 +13,8 @@ const server = http.createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
   if (p === '/api/live') return live.action(req, res, h);
   if (p === '/api/live/frame') return req.method === 'PUT' ? live.putFrame(req, res, h) : live.getFrame(req, res, h);
+  const pub = /^\/live\/([0-9a-f]+)\/(frame|info)$/.exec(p);
+  if (pub) return pub[2] === 'frame' ? live.publicFrame(req, res, h, pub[1]) : live.publicInfo(req, res, h, pub[1]);
   if (p === '/api/live/list') return live.list(req, res, h);
   return live.info(req, res, h);
 });
@@ -43,6 +45,11 @@ server.listen(0, '127.0.0.1', async () => {
     assert.strictEqual((await call(port, 'POST', '/api/live', { action: 'join', sid, dev: 'bob00002', name: 'Bob' })).json.viewers, 1);
     assert.strictEqual((await call(port, 'PUT', `/api/live/frame?sid=${sid}&dev=bob00002&plat=phone`, null, jpeg(50))).status, 200);
     assert.strictEqual((await call(port, 'GET', `/api/live/frame?sid=${sid}&of=bob00002`)).buf.length, 54);
+    // Anyone with the link sees the owner's page without a token: only the id is secret.
+    const pubInfo = await call(port, 'GET', `/live/${sid}/info`);
+    assert.ok(pubInfo.json.active && !('viewers' in pubInfo.json));
+    assert.strictEqual((await call(port, 'GET', `/live/${sid}/frame`)).status, 200);
+    assert.strictEqual((await call(port, 'GET', `/live/aaaaaaaaaaaa/info`)).json.active, false);
     assert.deepStrictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.viewers, [{ dev: 'bob00002', name: 'Bob', plat: 'phone' }]);
     // The owner leaving the site marks the session away; only the owner can say so.
     await call(port, 'POST', '/api/live', { action: 'state', sid, dev: 'bob00002', away: true });

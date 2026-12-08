@@ -1,6 +1,7 @@
 #!/bin/sh
 # Lodica relay installer for a fresh Debian/Ubuntu server.
 #   curl -fsSL https://raw.githubusercontent.com/bent-syntax/lodica-browser/main/relay/deploy/install.sh | sudo bash -s -- example.com
+# No domain? Leave it out: the installer uses a free <your-ip>.sslip.io name (Let's Encrypt shares a certificate limit across all sslip.io users).
 # Needs: root, and DNS records for lodica.<domain> and tunnel.<domain> pointing at this server,
 # with ports 80/443 reachable (Caddy uses them to get the certificates).
 # Caddy is installed if missing. Its existing sites are left alone; only missing hostnames are added
@@ -22,13 +23,18 @@ die() { echo "error: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
 [ "$(id -u)" = 0 ] || die "run as root (use sudo)"
-[ -n "$DOMAIN" ] || die "usage: install.sh <your-domain>   e.g. install.sh example.com"
+MY_IP=$(curl -fsS4 https://ifconfig.me 2>/dev/null || true)
+if [ -z "$DOMAIN" ]; then
+  # No domain: sslip.io is a free name service where lodica.1-2-3-4.sslip.io points at 1.2.3.4 (any prefix works, so lodica., tunnel. and live. all do).
+  case "$MY_IP" in ""|*[!0-9.]*) die "usage: install.sh [your-domain]   e.g. install.sh example.com (could not find this server's public IPv4 for a free sslip.io name)" ;; esac
+  DOMAIN="$(echo "$MY_IP" | tr . -).sslip.io"
+  say "no domain given: using the free name $DOMAIN"
+fi
 case "$DOMAIN" in *[!a-zA-Z0-9.-]*|.*|*.) die "bad domain: $DOMAIN" ;; esac
 command -v apt-get >/dev/null || die "this installer supports Debian/Ubuntu (apt) only"
 
 API_HOST="lodica.$DOMAIN"
 TUN_HOST="tunnel.$DOMAIN"
-MY_IP=$(curl -fsS4 https://ifconfig.me 2>/dev/null || true)
 
 # Wildcard DNS (*.<domain> to this server) is assumed; only warn if it looks wrong.
 for h in "$API_HOST" "$TUN_HOST"; do

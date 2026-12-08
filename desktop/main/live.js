@@ -42,7 +42,7 @@ async function start() {
   seen.add(st.sid);
   loop();
   push({ other: null, url: t.url, title: t.title || "" });
-  return { ok: true, sid: st.sid, link: t.url.split('#')[0] + '#lodica-live=' + st.sid };
+  return { ok: true, sid: st.sid, link: relay.apiBase() + '/live/' + st.sid, deepLink: t.url.split('#')[0] + '#lodica-live=' + st.sid };
 }
 
 /** Watch someone's shared page: the window appears at once and follows their page. */

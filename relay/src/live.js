@@ -100,6 +100,22 @@ function info(req, res, h) {
   h.sendJson(req, res, 200, { active: true, ...view(s), viewers: [...s.viewers].map(([dev, v]) => ({ dev, name: v.name, plat: s.frames.get(dev)?.plat || '' })) });
 }
 
+/** Public read-only view for a browser without Lodica (GET /live/<sid>/frame and /info): the session id is the only secret, and it dies with the share. */
+function publicFrame(req, res, h, sid) {
+  const s = get(sid);
+  if (!s) return h.sendJson(req, res, 404, { error: 'gone' });
+  const f = s.frames.get(s.owner.dev);
+  if (!f || Date.now() - f.at > FRAME_MS * 2) { res.writeHead(204); return res.end(); }
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': f.data.length, 'Cache-Control': 'no-store' });
+  res.end(f.data);
+}
+function publicInfo(req, res, h, sid) {
+  const s = get(sid);
+  if (!s) return h.sendJson(req, res, 200, { active: false });
+  const v = view(s);
+  h.sendJson(req, res, 200, { active: true, title: v.title, away: v.away, plat: v.owner.plat });
+}
+
 function reset() { sessions.clear(); }
 
-module.exports = { action, putFrame, getFrame, list, info, reset };
+module.exports = { action, putFrame, getFrame, list, info, publicFrame, publicInfo, reset };

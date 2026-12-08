@@ -26,6 +26,7 @@ const live = require('./live');
 const devices = require('./devices');
 const enroll = require('./enroll');
 const { cleanTheme } = require('./theme');
+const livePage = require('fs').readFileSync(require('path').join(__dirname, 'live-page.html'), 'utf8');
 const gatePage = require('fs').readFileSync(require('path').join(__dirname, 'gate-page.html'), 'utf8');
 
 // Exim delivers every recipient to one maildir (tainted local parts cannot name
@@ -596,6 +597,18 @@ async function route(req, res) {
     if (m !== 'GET') return not('GET, HEAD');
     if (!authed(req, res)) return;
     return chat.claim(req, res, url, { sendJson, sendText, readBody });
+  }
+  const lv = /^\/live\/([0-9a-f]{12})(\/frame|\/info)?$/.exec(p);
+  if (lv) {
+    if (m !== 'GET') return not('GET, HEAD');
+    const h = { sendJson, sendText, readBody };
+    if (lv[2] === '/frame') return live.publicFrame(req, res, h, lv[1]);
+    if (lv[2] === '/info') return live.publicInfo(req, res, h, lv[1]);
+    return send(req, res, 200, livePage, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+    });
   }
   if (p === '/gate') {
     if (m !== 'GET') return not('GET, HEAD');

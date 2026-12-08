@@ -90,6 +90,14 @@ object Live {
             val s = JSONObject(body).getString("sid")
             main.post { role = "owner"; sid = s; url = url0; title = title0; away = false; other = null; otherName = ""; fullscreen = false }
             host = hostOf(url0); seen.add(s)
+            // The link works in any browser: the server shows the page read-only. It is copied so it can be pasted straight into a message.
+            main.post {
+                runCatching {
+                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Live link", Relay.API + "/live/" + s))
+                    android.widget.Toast.makeText(ctx, "Live link copied: send it to anyone", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
             loop("owner")
         }
         return null

@@ -435,6 +435,7 @@ function unlink() {
 const cleanDomain = rs ? d => rs("mail:cleanDomain", { domain: String(d || "") }) : cleanDomainJs;
 
 module.exports = {
+  apiBase: () => API,
   _js: { baseDomain: baseDomainJs, codeOf: codeOfJs, confirmLink: confirmLinkJs, cleanDomain: cleanDomainJs, aliasSite: aliasSiteJs, ownValid: ownValidJs, pacScript: pacScriptJs },
   get API() { return API; }, get DOMAIN() { return DOMAIN; }, get available() { return available; },
   get token() { return TOKEN; }, get proxyAuth() { return proxyAuth; },

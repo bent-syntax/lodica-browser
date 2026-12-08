@@ -49,7 +49,7 @@ async function startLive() {
   const r = await inv("live.start");
   if (!r || !r.ok) { toast((r && r.error) || "Could not share this page"); return; }
   if (r.link) navigator.clipboard.writeText(r.link).catch(() => {});
-  toast("Sharing live. Link copied: send it to the other person. Stop it from the panel.");
+  toast("Sharing live. Link copied: anyone can open it in any browser. Stop it from the panel.");
 }
 
 /** Share this page: ask how. A live share shows the page to another person while you stay on the site; or just copy the link. */
