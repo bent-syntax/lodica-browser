@@ -405,6 +405,12 @@ function init(deps) {
   });
   on("copyLink", url => { clipboard.writeText(cleanUrl(url)); return true; });
   on("copy", text => { clipboard.writeText(str(text)); return true; });
+  // Make Lodica the default browser: register for http/https, then on Windows open its Default apps page (Windows only lets the user choose).
+  on("os.defaultBrowser", () => {
+    try { app.setAsDefaultProtocolClient("http"); app.setAsDefaultProtocolClient("https"); } catch { /* not allowed */ }
+    if (process.platform === "win32") shell.openExternal("ms-settings:defaultapps?registeredAppUser=Lodica").catch(() => shell.openExternal("ms-settings:defaultapps").catch(() => {}));
+    return process.platform;
+  });
   on("openExternal", url => {
     if (!/^(https?|mailto|tel):/i.test(str(url))) return false;
     shell.openExternal(str(url)).catch(() => {});

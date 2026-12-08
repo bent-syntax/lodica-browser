@@ -181,6 +181,10 @@ function secAbout() {
         h("div", { class: "t2", text: "Engine Chromium " + (S.chromium || "") }),
         S.ghostery ? h("div", { class: "t2", text: "Ghostery " + S.ghostery }) : null)),
     ...updateRow(),
+    setRow("Make Lodica your default browser", "Links and web files from other apps open in Lodica. On Windows this opens the Default apps page: pick Lodica there", null, async () => {
+      const os = await inv("os.defaultBrowser");
+      toast(os === "win32" ? "Choose Lodica under Default apps" : "Lodica is now your default browser");
+    }),
     setRow("Contact support", "Report a bug or ask for a feature. You get a notification when it is sent and when there is news", null, openSupport),
     !S.prefs.testUnlocked ? null : S.prefs.remoteTest ? setToggle("remoteTest", "Let support connect for testing", "Off by default. Lets support test the app with you, only inside Lodica. No vault, passwords or files, and no secret access. A badge shows while it runs and you can stop it any time. Your settings are put back afterwards")
       : setRow("Let support connect for testing", "Needs the support code", null, async () => {
