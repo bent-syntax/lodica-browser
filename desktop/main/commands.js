@@ -408,7 +408,6 @@ function init(deps) {
   on("copy", text => { clipboard.writeText(str(text)); return true; });
   // Make Lodica the default browser: register for http/https, then on Windows open its Default apps page (Windows only lets the user choose).
   on("pets.state", () => require("./pets").state());
-  on("pets.buy", (kind) => require("./pets").buy(str(kind)));
   on("os.defaultBrowser", () => {
     try { app.setAsDefaultProtocolClient("http"); app.setAsDefaultProtocolClient("https"); } catch { /* not allowed */ }
     if (process.platform === "win32") shell.openExternal("ms-settings:defaultapps?registeredAppUser=Lodica").catch(() => shell.openExternal("ms-settings:defaultapps").catch(() => {}));

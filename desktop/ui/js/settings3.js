@@ -648,21 +648,14 @@ async function toggleVpn() {
 window.lodica.on("vpn", (st) => { S.vpn = st; });
 inv("vpn.state").then((st) => { S.vpn = st; }).catch(() => {});
 
-// The zoo: animals walking along the bottom of pages that earn coins by themselves. Coins buy more animals.
+// The zoo: animals walking along the bottom of pages that earn coins by themselves. Buying and upgrading is in the menu on the page (three stripes, bottom right).
 function secZoo() {
   const box = h("div");
   const draw = (z) => {
     clear(box);
     if (!z) return;
-    box.append(h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "t1", text: "🪙 " + z.coins + " coins" }),
-      h("div", { class: "t2", text: "Earning " + z.rate + " per second, also while Lodica is closed. Tap an animal on a page to pet it for more." }))));
-    for (const k of z.shop) {
-      const b = h("button", { class: "chip", text: "Buy " + k.price });
-      b.disabled = z.coins < k.price;
-      b.addEventListener("click", async () => { const r = await inv("pets.buy", k.kind); if (r && r.ok) draw(r); else toast((r && r.error) || "Could not buy"); });
-      box.append(h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "t1", text: k.emoji + " " + k.name + (k.have ? " × " + k.have : "") }),
-        h("div", { class: "t2", text: "+" + k.rate + " coins per second" })), b));
-    }
+    box.append(h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "t1", text: "🪙 " + Math.floor(z.coins).toLocaleString() + " coins" }),
+      h("div", { class: "t2", text: z.animals.length + " of " + z.kinds + " kinds found. Open any web page and click the three stripes at the bottom right to buy and upgrade animals." }))));
   };
   const refresh = () => inv("pets.state").then(draw);
   refresh();

@@ -1,5 +1,6 @@
 node_modules/
 build/
+!desktop/pdf/build/
 dist/
 .gradle/
 .kotlin/

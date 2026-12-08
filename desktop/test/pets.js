@@ -1,4 +1,4 @@
-// The zoo: coins come in by themselves (also while closed), buying costs more each time, tapping pays.
+// The zoo: coins come in by themselves (also while closed), prices grow, upgrades double the income, there are 60 kinds and no last level.
 const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
@@ -9,25 +9,41 @@ const prev = Module._load;
 Module._load = function (r, ...a) { return r === "electron" ? { app: { getPath: () => userData }, ipcMain: { handle() {} } } : prev.call(this, r, ...a); };
 const pets = require("../main/pets");
 Module._load = prev;
+const put = (o) => { pets._reset(); fs.writeFileSync(path.join(userData, "pets.json"), JSON.stringify(Object.assign({ coins: 0, last: Date.now() }, o))); };
 
+assert.strictEqual(Object.keys(pets.KINDS).length, 60, "sixty kinds");
 let s = pets.state();
 assert.strictEqual(s.coins, 0);
-assert.strictEqual(s.rate, 0.1, "a new zoo starts with one turtle");
 assert.ok(s.on);
-assert.strictEqual(pets.buy("turtle").ok, false, "cannot buy without coins");
+assert.strictEqual(s.animals.length, 1, "a new zoo starts with one ant");
+assert.deepStrictEqual(s.shop.map((k) => k.kind), ["ant", "ladybug"], "only the owned kinds and the next one show");
+assert.strictEqual(pets.buy("ant").ok, false, "cannot buy without coins");
+assert.strictEqual(pets.buy("dragon").ok, false, "a kind that is not unlocked cannot be bought");
 assert.strictEqual(pets.buy("nope").ok, false);
-// Half a day closed: the turtle earned 0.1 * 43200 coins.
-pets._reset();
-fs.writeFileSync(path.join(userData, "pets.json"), JSON.stringify({ coins: 0, animals: { turtle: 1 }, last: Date.now() - 12 * 3600 * 1000 }));
-s = pets.state();
-assert.ok(s.coins >= 4300 && s.coins <= 4400, "offline earnings: " + s.coins);
-// More than a day away still pays one day only.
-pets._reset();
-fs.writeFileSync(path.join(userData, "pets.json"), JSON.stringify({ coins: 0, animals: { turtle: 1 }, last: Date.now() - 10 * 24 * 3600 * 1000 }));
+
+// Half a day closed: the ant earned 0.1 * 43200 coins. More than a day pays one day only.
+put({ animals: { ant: 1 }, last: Date.now() - 12 * 3600 * 1000 });
+assert.ok(pets.state().coins >= 4300 && pets.state().coins <= 4400);
+put({ animals: { ant: 1 }, last: Date.now() - 10 * 24 * 3600 * 1000 });
 assert.ok(pets.state().coins <= 8700, "offline earnings are capped at a day");
-const b = pets.buy("turtle");
-assert.ok(b.ok && b.animals.find((a) => a.kind === "turtle").n === 2);
-assert.ok(b.shop.find((k) => k.kind === "turtle").price > 10, "the next one costs more");
+
+// Buying costs more each time; a new kind opens the next one.
+put({ coins: 1e6, animals: { ant: 1 } });
+const b1 = pets.buy("ladybug");
+assert.ok(b1.ok && b1.shop.some((k) => k.kind === "snail"), "buying a kind unlocks the next");
+const p1 = b1.shop.find((k) => k.kind === "ladybug").price;
+assert.ok(pets.buy("ladybug").shop.find((k) => k.kind === "ladybug").price > p1, "the next copy costs more");
+
+// An upgrade doubles the earnings of that kind, and the price keeps rising with no end.
+put({ coins: 1e30, animals: { ant: 2 } });
+const before = pets.state().rate;
+const u1 = pets.upgrade("ant");
+assert.ok(u1.ok && Math.abs(u1.rate - before * 2) < 1e-9, "doubles the income");
+const up1 = u1.shop.find((k) => k.kind === "ant").upPrice;
+const u2 = pets.upgrade("ant");
+assert.ok(u2.ok && u2.shop.find((k) => k.kind === "ant").upPrice === up1 * 5, "each level costs five times more");
+assert.strictEqual(pets.upgrade("dragon").ok, false, "only kinds you own can be upgraded");
+
 const t = pets.tap();
 assert.ok(t.gain >= 1 && t.coins > 0);
 console.log("pets ok");
