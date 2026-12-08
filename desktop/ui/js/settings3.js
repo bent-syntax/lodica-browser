@@ -68,7 +68,7 @@ function setTabBody(tab) {
     case "controls": return [secKeys()];
     case "server": return secServer();
     case "identity": return [[secHead("Saved data", "identity"), savedDataForm()], typeof secAuth === "function" ? secAuth() : []].flat();
-    case "about": return secAbout();
+    case "about": return [secAbout(), secZoo()].flat();
     default: return [secSearch(), secWords(), secSuggest()];
   }
 }
@@ -647,3 +647,25 @@ async function toggleVpn() {
 }
 window.lodica.on("vpn", (st) => { S.vpn = st; });
 inv("vpn.state").then((st) => { S.vpn = st; }).catch(() => {});
+
+// The zoo: animals walking along the bottom of pages that earn coins by themselves. Coins buy more animals.
+function secZoo() {
+  const box = h("div");
+  const draw = (z) => {
+    clear(box);
+    if (!z) return;
+    box.append(h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "t1", text: "🪙 " + z.coins + " coins" }),
+      h("div", { class: "t2", text: "Earning " + z.rate + " per second, also while Lodica is closed. Tap an animal on a page to pet it for more." }))));
+    for (const k of z.shop) {
+      const b = h("button", { class: "chip", text: "Buy " + k.price });
+      b.disabled = z.coins < k.price;
+      b.addEventListener("click", async () => { const r = await inv("pets.buy", k.kind); if (r && r.ok) draw(r); else toast((r && r.error) || "Could not buy"); });
+      box.append(h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "t1", text: k.emoji + " " + k.name + (k.have ? " × " + k.have : "") }),
+        h("div", { class: "t2", text: "+" + k.rate + " coins per second" })), b));
+    }
+  };
+  const refresh = () => inv("pets.state").then(draw);
+  refresh();
+  const t = setInterval(() => { if (!box.isConnected) clearInterval(t); else refresh(); }, 3000);
+  return [secHead("Zoo", "smile"), setToggle("pets", "Walking animals", "Small animals walk along the bottom of every page. A page shows them after it loads."), box];
+}

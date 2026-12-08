@@ -639,7 +639,7 @@ app.whenReady().then(async () => {
   nativeTheme.on("updated", onSchemeChange); // Windows/macOS: Electron detects the OS theme itself
   for (const ses of sessions()) registerProtocol(ses);
   for (const ses of sessions()) {
-    for (const name of ["swipe", "translate", "youtube", "coupons", "store"]) {
+    for (const name of ["swipe", "translate", "youtube", "coupons", "store", "pets"]) {
       try { ses.registerPreloadScript({ type: "frame", id: "lodica-" + name, filePath: path.join(ROOT, "preload", name + ".js") }); } catch (e) { console.error(name + " preload", e.message); }
     }
   }

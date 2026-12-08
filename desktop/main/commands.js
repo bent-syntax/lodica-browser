@@ -222,6 +222,7 @@ function init(deps) {
   music.init({ tabs, ui, prefs, fetch: (u, o) => net.fetch(u, o) });
   require("./pcscreen").init(d);
   require("./live").init(d);
+  require("./pets").init();
   require("./vpn").init({ apply: () => require("./net").applyProxy(), change: () => ui.push("vpn", require("./vpn").state()) });
   const on = (cmd, fn) => ui.handle(cmd, fn);
   on("drawTheme", v => { if (v && typeof v === "object") drawTheme = Object.fromEntries(Object.entries(v).filter(([k, x]) => typeof x === "string" && x.length < 200 && !/[;{}<]/.test(x))); });
@@ -406,6 +407,8 @@ function init(deps) {
   on("copyLink", url => { clipboard.writeText(cleanUrl(url)); return true; });
   on("copy", text => { clipboard.writeText(str(text)); return true; });
   // Make Lodica the default browser: register for http/https, then on Windows open its Default apps page (Windows only lets the user choose).
+  on("pets.state", () => require("./pets").state());
+  on("pets.buy", (kind) => require("./pets").buy(str(kind)));
   on("os.defaultBrowser", () => {
     try { app.setAsDefaultProtocolClient("http"); app.setAsDefaultProtocolClient("https"); } catch { /* not allowed */ }
     if (process.platform === "win32") shell.openExternal("ms-settings:defaultapps?registeredAppUser=Lodica").catch(() => shell.openExternal("ms-settings:defaultapps").catch(() => {}));
