@@ -151,13 +151,18 @@ function roomReactMenu(m, e) {
   bar.append(h("button", { class: "btn", text: "Copy", act: () => { bar.remove(); roomCopy(m); } }));
   document.body.append(bar);
   // Measure after it is in the DOM: the row is wider than 220px with the Reply button on smaller translations.
+  // While the chat is docked, the page is drawn over everything left of its column, so the popup has to stay inside that column.
+  const full = !!(ROOM.L && ROOM.L.el.classList.contains("room-full"));
+  const minX = full ? 8 : Math.max(8, innerWidth - 360 + 8);
+  bar.style.flexWrap = "wrap"; bar.style.maxWidth = Math.max(120, innerWidth - minX - 8) + "px";
   const place = () => {
     if (!bar.isConnected) return;
-    const w = Math.min(bar.offsetWidth || 260, innerWidth - 16), hh = Math.min(bar.offsetHeight || 44, innerHeight - 16);
+    const w = Math.min(bar.offsetWidth || 260, innerWidth - minX - 8), hh = Math.min(bar.offsetHeight || 44, innerHeight - 16);
     const x = Number(e.clientX) || 0, y = Number(e.clientY) || 0;
-    // Left of the pointer, but never past either window edge (the row is wider than 220px in some languages).
-    bar.style.left = Math.max(8, Math.min(Math.round(x - w - 8), innerWidth - w - 8)) + "px";
-    bar.style.top = Math.max(8, Math.min(Math.round(y - hh / 2), innerHeight - hh - 8)) + "px";
+    bar.style.left = Math.max(minX, Math.min(Math.round(x - w / 2), innerWidth - w - 8)) + "px";
+    // Above the pointer when there is room, else below it; never past the window edge.
+    const above = y - hh - 10;
+    bar.style.top = Math.max(8, Math.min(above >= 8 ? above : y + 14, innerHeight - hh - 8)) + "px";
   };
   place();
   requestAnimationFrame(place);
@@ -438,8 +443,8 @@ function roomRender() {
     const bub = h("div", { class: mine ? "aiq chat-q" : "prose chat-a", style: (col ? "background:" + col + ";color:" + roomInk(col) + ";" : mine ? "" : "background:var(--raised);padding:8px 12px;border-radius:12px;") + (shape ? "border-radius:" + shape : "") },
       mine ? "" : h("div", { style: "display:flex;gap:4px;align-items:center;color:" + (col ? "inherit" : "var(--amber)") + ";font-size:calc(12px * var(--chat-scale, 1));cursor:pointer", title: "Bubble style", on: { click: () => roomPickColor(m.name) } }, face ? roomFace(face, "chat-mini")[0] : "", m.name),
       quoted(m), m.file ? roomFile(m.file) : roomText(m.text));
-    if (mine) bub.addEventListener("dblclick", () => roomPickColor(""));
-    else bub.addEventListener("dblclick", () => roomPickColor(m.name));
+    // Double-click (or right-click) opens the reactions; holding the bubble down opens its look (colour and shape).
+    bub.addEventListener("dblclick", (e) => { e.preventDefault(); roomReactMenu(m, e); });
     bub.addEventListener("contextmenu", (e) => { e.preventDefault(); roomReactMenu(m, e); });
     L.thread.append(bub);
     const rs = reacts.get(m.id);
@@ -448,12 +453,14 @@ function roomRender() {
       for (const [e, who] of rs) chips.append(h("button", { class: "btn", style: "padding:0 8px;font-size:13px", title: who.join(", "), text: e + (who.length > 1 ? " " + who.length : ""), act: () => inv("room.send", e, m.id) }));
       L.thread.append(chips);
     }
-    // Reacting is right-click or a long press on the bubble: no extra row per message.
     bub.addEventListener("pointerdown", (e) => {
-      if (e.pointerType !== "touch") return;
-      const t = setTimeout(() => roomReactMenu(m, e), 500);
-      const stop = () => { clearTimeout(t); bub.removeEventListener("pointerup", stop); bub.removeEventListener("pointermove", stop); };
-      bub.addEventListener("pointerup", stop); bub.addEventListener("pointermove", stop);
+      if (e.button > 0) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      const t = setTimeout(() => { held = true; roomPickColor(mine ? "" : m.name); }, 600);
+      let held = false;
+      const stop = () => { clearTimeout(t); bub.removeEventListener("pointerup", stop); bub.removeEventListener("pointercancel", stop); bub.removeEventListener("pointermove", move); };
+      const move = (ev) => { if (Math.abs(ev.clientX - x0) > 6 || Math.abs(ev.clientY - y0) > 6) stop(); };
+      bub.addEventListener("pointerup", stop); bub.addEventListener("pointercancel", stop); bub.addEventListener("pointermove", move);
     });
     const here = seen.find((x) => x.id === m.id);
     if (here) {

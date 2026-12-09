@@ -19,14 +19,15 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     + "@keyframes w{from{left:2%}to{left:90%}}@keyframes f{0%{transform:scaleX(-1)}50%{transform:scaleX(1)}}@keyframes h{to{margin-bottom:5px}}"
     + ".p{position:absolute;bottom:34px;font:600 13px system-ui,sans-serif;color:#F5A524;pointer-events:none;animation:u 1.2s ease-out forwards;text-shadow:0 1px 2px #000}"
     + "@keyframes u{to{transform:translateY(-34px);opacity:0}}:host(.paused) .a,:host(.paused) .a i{animation-play-state:paused}"
-    + ".m{position:absolute;right:8px;bottom:6px;width:30px;height:26px;border-radius:8px;background:#202226;border:1px solid #33363C;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 7px;box-sizing:border-box;opacity:.85}"
-    + ".m:hover{opacity:1}.m b{display:block;height:2px;border-radius:1px;background:#ECEDEE}"
-    + ".w{position:absolute;right:8px;bottom:38px;width:320px;max-height:min(70vh,520px);overflow:auto;background:#202226;color:#ECEDEE;border:1px solid #33363C;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:auto;font:13px system-ui,sans-serif;padding:8px}"
-    + ".w h3{margin:4px 6px 2px;font-size:15px;font-weight:600}.w .s{margin:0 6px 8px;color:#A0A4AB;font-size:12px}"
-    + ".r{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px}.r:hover{background:#2B2E33}.r .e{font-size:22px;width:28px;text-align:center}"
-    + ".r .t{flex:1;min-width:0}.r .t div:first-child{font-weight:500}.r .t div+div{color:#A0A4AB;font-size:12px}"
-    + ".r button{font:500 12px system-ui,sans-serif;border:1px solid #33363C;background:#2B2E33;color:#ECEDEE;border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}"
-    + ".r button.b{background:#F59E0B;border-color:#F59E0B;color:#1A1300}.r button:disabled{opacity:.4;cursor:default}";
+    + ".m{position:absolute;right:8px;bottom:6px;width:30px;height:26px;border-radius:8px;background:var(--bg,#202226);border:1px solid var(--ln,#33363C);pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 7px;box-sizing:border-box;opacity:.85}"
+    + ".m:hover{opacity:1}.m b{display:block;height:2px;border-radius:1px;background:var(--tx,#ECEDEE)}"
+    + ".w{position:absolute;right:8px;bottom:38px;width:340px;max-height:min(70vh,560px);overflow:auto;background:var(--bg,#202226);color:var(--tx,#ECEDEE);border:1px solid var(--ln,#33363C);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:auto;font:13px system-ui,sans-serif;padding:8px}"
+    + ".hd{position:sticky;top:-8px;z-index:1;margin:-8px -8px 4px;padding:8px 14px 8px;background:var(--bg,#202226);border-bottom:1px solid var(--ln,#33363C)}.hd h3{margin:0 0 2px;font-size:15px;font-weight:600}.hd .s{color:var(--mu,#A0A4AB);font-size:12px}.hd label{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--mu,#A0A4AB)}"
+    + ".w input[type=number]{width:46px;background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border:1px solid var(--ln,#33363C);border-radius:6px;padding:2px 4px;font:12px system-ui,sans-serif}"
+    + ".r{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px}.r:hover{background:var(--rz,#2B2E33)}.r .e{font-size:22px;width:28px;text-align:center}"
+    + ".r .t{flex:1;min-width:0}.r .t div:first-child{font-weight:500}.r .t div+div{color:var(--mu,#A0A4AB);font-size:12px}"
+    + ".r button{font:500 12px system-ui,sans-serif;border:1px solid var(--ln,#33363C);background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}"
+    + ".r button.b{background:var(--am,#F59E0B);border-color:var(--am,#F59E0B);color:#1A1300}.r button:disabled{opacity:.4;cursor:default}";
   const toast = (x, text) => {
     const p = document.createElement("span");
     p.className = "p"; p.textContent = text; p.style.left = x + "px"; root.append(p);
@@ -35,15 +36,20 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
   // Every kind you own shows up to 5 times. Owning more than 5 makes those 5 grow: the extra ones are shared out over them, and each
   // extra one on the same animal adds a little less than the one before (1.3x, then 1.54x, ... never past 2.5x).
-  const FIVE = 5, MAX = 60;
+  // Each kind shows at most its own limit (5 unless you set it) and can be switched off. When more than the overall limit would show
+  // (50 unless you set it), the animals that earn the least hide first: they keep earning, they just do not walk.
   const sizeFor = (extra) => 1 + 0.3 * (1 - Math.pow(0.8, extra)) / 0.2;
+  let LIMIT = 50;
   const walkers = (animals) => {
     const out = [];
-    for (const a of animals.slice().sort((x, y) => y.tier - x.tier)) {
-      const shown = Math.min(a.n, FIVE), extras = Math.max(0, a.n - FIVE);
-      for (let i = 0; i < shown; i++) out.push({ key: a.kind + i, emoji: a.emoji, size: sizeFor(Math.floor(extras / shown) + (i < extras % shown ? 1 : 0)) });
+    for (const a of animals) {
+      if (a.show === false) continue;
+      const cap = Number.isFinite(a.kmax) ? a.kmax : 5;
+      const shown = Math.min(a.n, cap), extras = Math.max(0, a.n - shown);
+      for (let i = 0; i < shown; i++) out.push({ key: a.kind + i, kind: a.kind, emoji: a.emoji, profit: a.rate || 0, size: sizeFor(Math.floor(extras / shown) + (i < extras % shown ? 1 : 0)) });
     }
-    return out.slice(0, MAX);
+    out.sort((x, y) => y.profit - x.profit);
+    return out.slice(0, LIMIT);
   };
   const roam = (animals) => {
     for (const el of root.querySelectorAll(".a")) el.remove();
@@ -61,7 +67,7 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
       el.append(i);
       el.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        let r; try { r = await ipcRenderer.invoke("pets:tap"); } catch { return; }
+        let r; try { r = await ipcRenderer.invoke("pets:tap", w.kind); } catch { return; }
         toast(ev.clientX, "+" + fmt(r.gain) + " 🪙 " + fmt(r.coins));
       });
       root.append(el);
@@ -69,9 +75,22 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
   };
   const draw = (z) => {
     if (!panel) return;
+    // The panel wears the browser's colours.
+    const T = z.theme || {};
+    const setv = (n, v) => { if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) panel.style.setProperty(n, v); };
+    setv("--bg", T.raised || T.bg); setv("--tx", T.text); setv("--mu", T.muted); setv("--am", T.amber); setv("--rz", T.bg);
+    if (T.text && /^#[0-9a-f]{6}$/i.test(T.text)) panel.style.setProperty("--ln", T.text + "33");
+    const keep = panel.scrollTop;
     panel.textContent = "";
-    const h3 = document.createElement("h3"); h3.textContent = "🪙 " + fmt(z.coins); panel.append(h3);
-    const sub = document.createElement("div"); sub.className = "s"; sub.textContent = "Earning " + fmt(z.rate) + " a second, also when Lodica is closed. Tap an animal to pet it."; panel.append(sub);
+    // The coins stay at the top while the list scrolls.
+    const hd = document.createElement("div"); hd.className = "hd";
+    const h3 = document.createElement("h3"); h3.textContent = "🪙 " + fmt(z.coins); hd.append(h3);
+    const sub = document.createElement("div"); sub.className = "s"; sub.textContent = "Earning " + fmt(z.rate) + " a second, also when Lodica is closed. Tap an animal: you get 10 seconds of what it earns."; hd.append(sub);
+    const lab = document.createElement("label"); lab.append("Show at most ");
+    const mx = document.createElement("input"); mx.type = "number"; mx.min = "0"; mx.max = "300"; mx.value = String(z.max); mx.title = "The least profitable animals hide first; they keep earning";
+    mx.addEventListener("change", () => ipcRenderer.invoke("pets:cfg", { max: mx.value }).then(draw).catch(() => {}));
+    lab.append(mx, " animals");
+    hd.append(lab); panel.append(hd);
     const act = async (cmd, kind) => {
       let r; try { r = await ipcRenderer.invoke(cmd, kind); } catch { return; }
       if (r && r.ok) draw(r);
@@ -89,12 +108,19 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
       if (k.have) {
         const up = document.createElement("button"); up.textContent = "Upgrade " + fmt(k.upPrice); up.disabled = z.coins < k.upPrice; up.title = "Doubles what every " + k.name + " earns";
         up.addEventListener("click", () => act("pets:up", k.kind));
-        row.append(up);
+        const eye = document.createElement("button"); eye.textContent = k.show ? "👁" : "🚫"; eye.title = k.show ? "Hide this animal (it keeps earning)" : "Show this animal";
+        eye.addEventListener("click", () => ipcRenderer.invoke("pets:cfg", { kind: k.kind, show: !k.show }).then(draw).catch(() => {}));
+        const cap = document.createElement("input"); cap.type = "number"; cap.min = "0"; cap.max = "50"; cap.value = String(k.kmax); cap.title = "Most of this animal that walk at once";
+        cap.addEventListener("change", () => ipcRenderer.invoke("pets:cfg", { kind: k.kind, max: cap.value }).then(draw).catch(() => {}));
+        row.append(up, eye, cap);
       }
+      row.style.flexWrap = "wrap";
       panel.append(row);
     }
+    panel.scrollTop = keep;
   };
-  const refresh = () => ipcRenderer.invoke("pets:full").then(draw).catch(() => {});
+  // Not while a number box is being typed in: redrawing the panel would take the cursor away.
+  const refresh = () => { if (root && root.activeElement && root.activeElement.tagName === "INPUT") return; ipcRenderer.invoke("pets:full").then(draw).catch(() => {}); };
   const build = () => {
     host = document.createElement("div");
     host.style.cssText = "all:initial;position:fixed;left:0;right:0;bottom:0;height:0;z-index:2147483646;pointer-events:none";
@@ -119,7 +145,8 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     try { s = await ipcRenderer.invoke("pets:state"); } catch { return; }
     if (!s || !s.on) { teardown(); return; }
     if (!host || !host.isConnected) { host = null; build(); sig = ""; }
-    const next = JSON.stringify(s.animals.map((a) => [a.kind, a.n]));
+    LIMIT = Number.isFinite(s.max) ? s.max : 50;
+    const next = JSON.stringify([LIMIT, s.animals.map((a) => [a.kind, a.n, a.show, a.kmax, a.rate])]);
     if (next !== sig) { sig = next; roam(s.animals); }
     if (panel) refresh();
   };

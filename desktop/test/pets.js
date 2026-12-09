@@ -44,6 +44,22 @@ const u2 = pets.upgrade("ant");
 assert.ok(u2.ok && u2.shop.find((k) => k.kind === "ant").upPrice === up1 * 5, "each level costs five times more");
 assert.strictEqual(pets.upgrade("dragon").ok, false, "only kinds you own can be upgraded");
 
-const t = pets.tap();
-assert.ok(t.gain >= 1 && t.coins > 0);
+// Tapping an animal pays 10 seconds of what it earns (an ant at level 2 earns 0.1 * 4 = 0.4 a second here, so 4 coins).
+const t = pets.tap("ant");
+assert.strictEqual(t.gain, 4, "10 seconds of that animal's income");
+assert.ok(t.coins > 0);
+
+// Display settings: a kind can be hidden or limited, and the overall limit defaults to 50.
+put({ coins: 0, animals: { ant: 7, ladybug: 2 } });
+let z = pets.state();
+assert.strictEqual(z.max, 50);
+assert.ok(z.animals.every((a) => a.show === true && a.kmax === 5));
+z = pets.setCfg({ kind: "ant", show: false });
+assert.strictEqual(z.animals.find((a) => a.kind === "ant").show, false);
+z = pets.setCfg({ kind: "ladybug", max: 1 });
+assert.strictEqual(z.animals.find((a) => a.kind === "ladybug").kmax, 1);
+z = pets.setCfg({ max: 20 });
+assert.strictEqual(z.max, 20);
+assert.strictEqual(pets.setCfg({ max: 99999 }).max, 300, "the overall limit is capped");
+assert.strictEqual(pets.setCfg({ max: -4 }).max, 0);
 console.log("pets ok");

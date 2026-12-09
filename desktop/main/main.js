@@ -31,6 +31,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "lodica", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
+const SPOT_W = 520;
 let win = null, uiView = null, topView = null, dividerView = null, panelView = null, spotifyView = null, lyricsView = null, lastClip = "";
 let M = null; // feature modules, loaded after ready (safeStorage)
 const pendingArgs = [];
@@ -660,6 +661,11 @@ app.whenReady().then(async () => {
   m.ui.initDivider(dividerView);
   m.ui.initPanel(panelView);
   m.ui.initSpotify(spotifyView);
+  global.lodicaSpotifyWcId = spotifyView.webContents.id;
+  // Spotify's player needs about 850px of width and is cut off in a narrow column. Scale only this page down (CSS zoom, so normal Spotify
+  // tabs keep their own zoom) so the whole player fits.
+  const spotFit = () => { try { spotifyView.webContents.insertCSS("html{zoom:" + (SPOT_W / 850).toFixed(3) + "}").catch(() => {}); } catch { /* gone */ } };
+  spotifyView.webContents.on("did-finish-load", spotFit);
   watchMedia(spotifyView.webContents);
   spotifyView.webContents.setUserAgent(m.prefs.userAgentValue());
   m.ui.initLyrics(lyricsView);

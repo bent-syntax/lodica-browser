@@ -762,7 +762,7 @@ function init(deps) {
   on("ai.agent.stop", () => require("./aiagent").stop());
   on("ai.agent.active", () => require("./aiagent").active());
   // Right-hand AI panel (phone-shaped). "open" shows it; "full" swaps it for the full chat page.
-  const SPOT_W = 420;
+  const SPOT_W = 520;
   // Spotify side window: the real web player next to the page, in the AI panel's place. Closing it keeps the music playing.
   const spotifyShow = on_ => {
     const v = d.ui.spotifyView();

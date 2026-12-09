@@ -30,13 +30,30 @@ let st = null;
 const load = () => {
   if (st) return st;
   const o = store.load("pets", null);
-  st = { coins: Number(o && o.coins) || 0, animals: Object.assign({ ant: 1 }, o && o.animals), levels: Object.assign({}, o && o.levels), last: Number(o && o.last) || Date.now(), taps: Number(o && o.taps) || 0 };
+  st = { coins: Number(o && o.coins) || 0, animals: Object.assign({ ant: 1 }, o && o.animals), levels: Object.assign({}, o && o.levels), cfg: { max: Number.isFinite(o && o.cfg && o.cfg.max) ? o.cfg.max : 50, kinds: Object.assign({}, o && o.cfg && o.cfg.kinds) }, last: Number(o && o.last) || Date.now(), taps: Number(o && o.taps) || 0 };
   return st;
 };
 const mult = (k, s) => Math.pow(2, Number(s.levels[k]) || 0);
 const rate = (s = load()) => Object.entries(s.animals).reduce((a, [k, n]) => a + (KINDS[k] ? KINDS[k].rate * mult(k, s) * (Number(n) || 0) : 0), 0);
 const price = (k, s = load()) => Math.ceil(KINDS[k].cost * Math.pow(GROW, Number(s.animals[k]) || 0));
 const upPrice = (k, s = load()) => Math.ceil(KINDS[k].cost * 20 * Math.pow(5, Number(s.levels[k]) || 0));
+
+const kcfg = (k, s = load()) => { const c = s.cfg.kinds[k] || {}; return { show: c.show !== false, max: Number.isFinite(c.max) ? c.max : 5 }; };
+const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+
+/** Display settings: how many animals show at all (the least profitable hide first), and per kind whether it shows and how many of it. */
+function setCfg(o) {
+  const s = load();
+  if (o && o.max != null) s.cfg.max = clampInt(o.max, 0, 300);
+  if (o && KINDS[o.kind]) {
+    const c = Object.assign({}, s.cfg.kinds[o.kind]);
+    if (typeof o.show === "boolean") c.show = o.show;
+    if (o.max != null) c.max = clampInt(o.max, 0, 50);
+    s.cfg.kinds[o.kind] = c;
+  }
+  store.save("pets", () => st);
+  return state();
+}
 
 /** Adds what the animals earned since the last time (also covers the time the app was closed). */
 function tick() {
@@ -63,9 +80,10 @@ function state() {
   const s = load();
   return {
     on: prefs.p.pets === true, coins: s.coins, rate: rate(s), taps: s.taps, kinds: ORDER.length,
-    animals: ORDER.filter((k) => s.animals[k] > 0).map((kind) => ({ kind, n: s.animals[kind], emoji: KINDS[kind].emoji, tier: KINDS[kind].tier })),
+    max: s.cfg.max, theme: global.lodicaTheme || null,
+    animals: ORDER.filter((k) => s.animals[k] > 0).map((kind) => ({ kind, n: s.animals[kind], emoji: KINDS[kind].emoji, tier: KINDS[kind].tier, rate: KINDS[kind].rate * mult(kind, s), show: kcfg(kind, s).show, kmax: kcfg(kind, s).max })),
     shop: visible(s).map((id) => ({ kind: id, emoji: KINDS[id].emoji, name: KINDS[id].name, rate: KINDS[id].rate * mult(id, s), price: price(id, s),
-      have: s.animals[id] || 0, level: s.levels[id] || 0, upPrice: upPrice(id, s) })),
+      have: s.animals[id] || 0, level: s.levels[id] || 0, upPrice: upPrice(id, s), show: kcfg(id, s).show, kmax: kcfg(id, s).max })),
   };
 }
 
@@ -93,10 +111,10 @@ function upgrade(kind) {
   return Object.assign({ ok: true }, state());
 }
 
-/** Petting an animal: a few coins, more once the zoo is big. */
-function tap() {
+/** Petting an animal pays what that animal earns in 10 seconds (at least 1 coin). */
+function tap(kind) {
   tick();
-  const s = load(), gain = Math.max(1, Math.round(rate(s) * 3));
+  const s = load(), gain = Math.max(1, Math.round((KINDS[kind] && s.animals[kind] > 0 ? KINDS[kind].rate * mult(kind, s) : 0.1) * 10));
   s.coins += gain; s.taps++;
   store.save("pets", () => st);
   return { gain, coins: s.coins };
@@ -109,11 +127,13 @@ function changed() {
 
 function init() {
   const { ipcMain } = require("electron");
-  ipcMain.handle("pets:state", () => { const o = state(); return o.on ? { on: true, animals: o.animals, coins: o.coins } : { on: false }; });
+  // The Spotify side window never gets animals: they would cover its player.
+  ipcMain.handle("pets:state", (e) => { const o = state(); return o.on && e.sender.id !== global.lodicaSpotifyWcId ? { on: true, animals: o.animals, coins: o.coins, max: o.max } : { on: false }; });
+  ipcMain.handle("pets:cfg", (e, o) => { const r = setCfg(o && typeof o === "object" ? o : {}); changed(); return r; });
   ipcMain.handle("pets:full", () => state());
   ipcMain.handle("pets:buy", (e, kind) => { const r = buy(String(kind)); if (r.ok) changed(); return r; });
   ipcMain.handle("pets:up", (e, kind) => { const r = upgrade(String(kind)); if (r.ok) changed(); return r; });
-  ipcMain.handle("pets:tap", () => tap());
+  ipcMain.handle("pets:tap", (e, kind) => tap(String(kind)));
 }
 
-module.exports = { init, changed, state, buy, upgrade, tap, KINDS, _reset: () => { st = null; } };
+module.exports = { init, changed, setCfg, state, buy, upgrade, tap, KINDS, _reset: () => { st = null; } };
