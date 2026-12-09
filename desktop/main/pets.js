@@ -62,8 +62,8 @@ function state() {
   tick();
   const s = load();
   return {
-    on: prefs.p.pets !== false, coins: s.coins, rate: rate(s), taps: s.taps, kinds: ORDER.length,
-    animals: ORDER.filter((k) => s.animals[k] > 0).map((kind) => ({ kind, n: s.animals[kind], emoji: KINDS[kind].emoji })),
+    on: prefs.p.pets === true, coins: s.coins, rate: rate(s), taps: s.taps, kinds: ORDER.length,
+    animals: ORDER.filter((k) => s.animals[k] > 0).map((kind) => ({ kind, n: s.animals[kind], emoji: KINDS[kind].emoji, tier: KINDS[kind].tier })),
     shop: visible(s).map((id) => ({ kind: id, emoji: KINDS[id].emoji, name: KINDS[id].name, rate: KINDS[id].rate * mult(id, s), price: price(id, s),
       have: s.animals[id] || 0, level: s.levels[id] || 0, upPrice: upPrice(id, s) })),
   };
@@ -102,13 +102,18 @@ function tap() {
   return { gain, coins: s.coins };
 }
 
+/** Tells every open page to redraw its animals (a purchase, or the zoo switched on or off), so a tab opened earlier does not need a reload. */
+function changed() {
+  try { for (const wc of require("electron").webContents.getAllWebContents()) if (!wc.isDestroyed()) wc.send("pets:changed"); } catch { /* no windows */ }
+}
+
 function init() {
   const { ipcMain } = require("electron");
-  ipcMain.handle("pets:state", () => { const o = state(); return o.on ? { on: true, animals: o.animals.slice(-24), coins: o.coins } : { on: false }; });
+  ipcMain.handle("pets:state", () => { const o = state(); return o.on ? { on: true, animals: o.animals, coins: o.coins } : { on: false }; });
   ipcMain.handle("pets:full", () => state());
-  ipcMain.handle("pets:buy", (e, kind) => buy(String(kind)));
-  ipcMain.handle("pets:up", (e, kind) => upgrade(String(kind)));
+  ipcMain.handle("pets:buy", (e, kind) => { const r = buy(String(kind)); if (r.ok) changed(); return r; });
+  ipcMain.handle("pets:up", (e, kind) => { const r = upgrade(String(kind)); if (r.ok) changed(); return r; });
   ipcMain.handle("pets:tap", () => tap());
 }
 
-module.exports = { init, state, buy, upgrade, tap, KINDS, _reset: () => { st = null; } };
+module.exports = { init, changed, state, buy, upgrade, tap, KINDS, _reset: () => { st = null; } };

@@ -9,7 +9,7 @@ const INSET = 0; // pages fill the whole page area
 const RADIUS = 0; // no card corners
 const handlers = new Map();
 const waits = new Map(); // id -> resolve
-let dockRaised = false, win = null, view = null, top = null, divider = null, panel = null, lyrics = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false, lyricsReady = false;
+let dockRaised = false, win = null, view = null, top = null, divider = null, panel = null, spot = null, spotOn = false, lyrics = null, panelW = 0, dockW = 0, mode = "bar", cover = false, seq = 0, ready = false, topReady = false, lyricsReady = false;
 let lastMusic = null, lastPrefs = null;
 let refocus = () => {};
 let full = false; // page (e.g. a video) is fullscreen: hide the tab strip and bar
@@ -45,6 +45,11 @@ function initDivider(v) { divider = v; }
 
 /** Register the AI side panel view (same bridge, receives every event). */
 function initPanel(v) { panel = v; }
+/** The Spotify side window takes the AI panel's place on the right while it is open. */
+function initSpotify(v) { spot = v; }
+function setSpotify(on) { spotOn = !!on; fit(); }
+const spotifyOn = () => spotOn;
+const spotifyView = () => spot;
 /** Register the click-through lyric HUD; it only needs the music and prefs streams. */
 function initLyrics(v) {
   lyrics = v;
@@ -123,6 +128,7 @@ function fit() {
   if (full && mode !== "overlay") {
     top?.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    placeSpotify();
     placeLyrics();
     return;
   }
@@ -135,6 +141,7 @@ function fit() {
     : mode === "overlay" ? { x: 0, y: 0, width, height }
     : { x: left && bt ? left : 0, y: bt ? (left ? 0 : TOP) : Math.max(0, height - bar), width: Math.max(0, width - (bt ? left : 0)), height: bar });
   placePanel();
+  placeSpotify();
   placeLyrics();
   // Dock mode: the chrome view only paints the bar and dock; the page raised above it takes the clicks.
   if (mode === "dock") { require("./tabs").raisePage(); dockRaised = true; }
@@ -146,7 +153,14 @@ function placePanel() {
   if (!panel || panel.webContents.isDestroyed()) return;
   const r = pageRect();
   panel.setBorderRadius(full ? 0 : RADIUS);
-  panel.setBounds(panelW && !full ? { x: r.x + r.width - panelW, y: r.y, width: panelW, height: r.height } : { x: 0, y: 0, width: 0, height: 0 });
+  panel.setBounds(panelW && !full && !spotOn ? { x: r.x + r.width - panelW, y: r.y, width: panelW, height: r.height } : { x: 0, y: 0, width: 0, height: 0 });
+}
+
+function placeSpotify() {
+  if (!spot || spot.webContents.isDestroyed()) return;
+  const r = pageRect();
+  spot.setBorderRadius(full ? 0 : RADIUS);
+  spot.setBounds(spotOn && panelW && !full ? { x: r.x + r.width - panelW, y: r.y, width: panelW, height: r.height } : { x: 0, y: 0, width: 0, height: 0 });
 }
 
 /** The lyric HUD lives over the page only during normal browsing, never over an overlay or fullscreen page. */
@@ -212,4 +226,4 @@ function prompt(opts) {
   return wait(id);
 }
 
-module.exports = { chrome: () => view && !view.webContents.isDestroyed() ? view.webContents : null, setRefocus: fn => { refocus = fn; }, BAR, BAR_V, TOP, INSET, RADIUS, radius: () => full ? 0 : RADIUS, init, initTop, initDivider, initPanel, initLyrics, setPanelWidth, setDockWidth, panelWidth, handle, push, layout, fit, pageBounds, setFull, sideWidth, barTop, toast, prompt, answer, get mode() { return mode; } };
+module.exports = { chrome: () => view && !view.webContents.isDestroyed() ? view.webContents : null, setRefocus: fn => { refocus = fn; }, BAR, BAR_V, TOP, INSET, RADIUS, radius: () => full ? 0 : RADIUS, init, initTop, initDivider, initPanel, initSpotify, setSpotify, spotifyOn, spotifyView, initLyrics, setPanelWidth, setDockWidth, panelWidth, handle, push, layout, fit, pageBounds, setFull, sideWidth, barTop, toast, prompt, answer, get mode() { return mode; } };

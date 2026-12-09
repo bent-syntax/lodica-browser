@@ -31,7 +31,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "lodica", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-let win = null, uiView = null, topView = null, dividerView = null, panelView = null, lyricsView = null, lastClip = "";
+let win = null, uiView = null, topView = null, dividerView = null, panelView = null, spotifyView = null, lyricsView = null, lastClip = "";
 let M = null; // feature modules, loaded after ready (safeStorage)
 const pendingArgs = [];
 
@@ -246,6 +246,11 @@ async function fetchPdf(target, headers, range) {
   }
   const got = await job;
   if (Buffer.isBuffer(got)) return pdfBytes(got, range);
+  // Not a PDF after all (a login page, a one-time link already used, an error): remember it, and let Chromium's own viewer open the address.
+  (global.lodicaPdfBypass = global.lodicaPdfBypass || new Set()).add(target);
+  try { mediaLog("pdf-viewer gave up on " + String(target).slice(0, 200) + " (" + (got ? got.status : "no answer") + "), opening it normally"); } catch { /* no log */ }
+  const enc = encodeURIComponent(encodeURIComponent(target));
+  setTimeout(() => { for (const wc of require("electron").webContents.getAllWebContents()) { try { if (!wc.isDestroyed() && wc.getURL().includes(enc)) wc.loadURL(target).catch(() => {}); } catch { /* gone */ } } }, 0);
   return got || new Response("Not found", { status: 502 });
 }
 
@@ -540,7 +545,12 @@ function createWindow() {
   lyricsView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   lyricsView.webContents.on("will-navigate", e => e.preventDefault());
   win.contentView.addChildView(topView);
+  // The real Spotify web player in a side window, like the AI panel: it shares this browser's sessions (so you stay logged in and DRM works)
+  // and keeps playing while the window is closed.
+  spotifyView = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true } });
+  spotifyView.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) M.tabs.create({ url }); return { action: "deny" }; });
   win.contentView.addChildView(panelView);
+  win.contentView.addChildView(spotifyView);
   win.contentView.addChildView(uiView);
   win.contentView.addChildView(lyricsView);
 }
@@ -600,6 +610,7 @@ function wire(m) {
   sysTheme.watch(pushPrefs);
   m.prefs.events.on("change", key => {
     pushPrefs();
+    if (key === "pets") require("./pets").changed();
     tabs.refresh();
     if (key === "vertTabs" || key === "barBottom" || key === "vertWidth" || key === "vertCollapsed") { ui.fit(); tabs.fit(); }
     if (["theme", "customTheme", "themePlugin", "holidayFx", "bg"].includes(key)) for (const t of tabs.all()) {
@@ -648,6 +659,9 @@ app.whenReady().then(async () => {
   m.ui.initTop(topView);
   m.ui.initDivider(dividerView);
   m.ui.initPanel(panelView);
+  m.ui.initSpotify(spotifyView);
+  watchMedia(spotifyView.webContents);
+  spotifyView.webContents.setUserAgent(m.prefs.userAgentValue());
   m.ui.initLyrics(lyricsView);
   M = m;
   wire(m);

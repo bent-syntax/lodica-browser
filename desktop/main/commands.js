@@ -762,7 +762,24 @@ function init(deps) {
   on("ai.agent.stop", () => require("./aiagent").stop());
   on("ai.agent.active", () => require("./aiagent").active());
   // Right-hand AI panel (phone-shaped). "open" shows it; "full" swaps it for the full chat page.
+  const SPOT_W = 420;
+  // Spotify side window: the real web player next to the page, in the AI panel's place. Closing it keeps the music playing.
+  const spotifyShow = on_ => {
+    const v = d.ui.spotifyView();
+    if (!v || v.webContents.isDestroyed()) return false;
+    if (on_) {
+      if (d.ui.panelWidth() && !d.ui.spotifyOn()) { d.ui.setPanelWidth(0); d.ui.push("aipanel", { open: false }); }
+      if (!v.webContents.getURL()) v.webContents.loadURL("https://open.spotify.com/").catch(() => {});
+      d.ui.setSpotify(true); d.ui.setPanelWidth(SPOT_W);
+    } else { d.ui.setSpotify(false); d.ui.setPanelWidth(0); }
+    d.tabs.fit();
+    d.ui.push("spotifypanel", { open: !!on_ });
+    return !!on_;
+  };
+  on("spotify.panel", (open) => spotifyShow(typeof open === "boolean" ? open : !d.ui.spotifyOn()));
+  on("spotify.panel.state", () => !!d.ui.spotifyOn());
   const panelShow = on_ => {
+    if (on_ && d.ui.spotifyOn()) { d.ui.setSpotify(false); d.ui.setPanelWidth(0); d.ui.push("spotifypanel", { open: false }); }
     if (!d.ai.status().connected) { d.ui.push("toast", { text: "Ask AI isn't set up" }); return false; }
     d.ui.setPanelWidth(on_ ? PANEL_W : 0); d.tabs.fit();
     d.ui.push("aipanel", { open: !!on_ });

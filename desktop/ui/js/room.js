@@ -71,7 +71,7 @@ function openRoom() {
     };
     return h("div", { class: "spage" },
       h("div", { class: "sp-main" },
-        h("div", { class: "sp-head" }, h("h2", { text: "Server chat" }), ib("copy", "Copy chat", roomCopy), ib("add", "Add people to this group", roomAdd), ib("expand", "Full page", () => { const on = L.el.classList.toggle("room-full"); inv("ui.dock", on ? 0 : 360); }), ib("close", "Close chat", () => L.close())),
+        h("div", { class: "sp-head" }, h("h2", { text: "Server chat" }), ib("add", "Add people to this group", roomAdd), ib("expand", "Full page", () => { const on = L.el.classList.toggle("room-full"); inv("ui.dock", on ? 0 : 360); }), ib("close", "Close chat", () => L.close())),
         L.tabs, L.inv = h("div", { style: "display:none;flex-direction:column;gap:6px;padding:0 12px 6px" }), L.note, L.thread, L.prog, L.who,
         L.pick, L.rbar = h("div", { style: "display:none;align-items:center;gap:6px;padding:4px 12px;font-size:13px;color:var(--muted)" }),
         h("div", { class: "ai-in" }, L.name, L.ta, ib("clip", "Send a file (max 5 GB)", attach), ib("smile", "Emojis", togglePick), ib("up", "Send", send))));
@@ -148,6 +148,7 @@ function roomReactMenu(m, e) {
   const bar = h("div", { class: "react-menu", style: "position:fixed;z-index:9999;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--raised,#2B2E33);border:1px solid var(--line,#33363C);left:8px;top:8px" });
   for (const x of ["👍", "❤️", "😂", "😮", "😢", "🔥"]) bar.append(h("button", { class: "ib", text: x, act: () => { bar.remove(); inv("room.send", x, m.id); } }));
   bar.append(h("button", { class: "btn", text: "Reply", act: () => { bar.remove(); roomReplyTo(m); } }));
+  bar.append(h("button", { class: "btn", text: "Copy", act: () => { bar.remove(); roomCopy(m); } }));
   document.body.append(bar);
   // Measure after it is in the DOM: the row is wider than 220px with the Reply button on smaller translations.
   const place = () => {
@@ -466,15 +467,11 @@ function roomRender() {
   if (stick) L.thread.scrollTop = L.thread.scrollHeight;
 }
 
-/** Copies this chat as plain text: "[time] name: message", one line per message (reactions left out). */
-function roomCopy() {
-  const lines = (ROOM.state.messages || []).filter((m) => !m.re).map((m) => {
-    const t = new Date(m.at || Date.now());
-    const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
-    return "[" + t.toLocaleDateString() + " " + hm + "] " + m.name + ": " + (m.file ? "(file) " + (m.file.name || "") : m.text);
-  });
-  if (!lines.length) { toast("Nothing to copy yet"); return; }
-  navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Chat copied"), () => toast("Could not copy"));
+/** Copies the one message that was right-clicked: its text, or the file name for a file. */
+function roomCopy(m) {
+  const text = m.file ? (m.file.name || "") : (m.text || "");
+  if (!text) { toast("Nothing to copy"); return; }
+  navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Could not copy"));
 }
 
 /** Pending group invitations for this device, each with a Join button (asks for the password when the group has one). Checked while the chat is open. */

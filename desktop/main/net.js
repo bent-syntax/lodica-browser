@@ -159,6 +159,9 @@ function onBeforeRequest(details, cb) {
 
 /** A page that is really a PDF (no .pdf in the address, e.g. a school portal download link) opens in the bundled viewer, not Chromium's slow one. */
 function viewPdf(details) {
+  // Only a plain GET that answered 200: a PDF that comes from a form post, a redirect or a one-time link cannot be fetched a second time.
+  // An address the viewer could not read is remembered, and then opens in Chromium's own viewer instead (see fetchPdf in main.js).
+  if (details.method !== "GET" || details.statusCode !== 200 || (global.lodicaPdfBypass && global.lodicaPdfBypass.has(details.url))) return false;
   const h = details.responseHeaders || {};
   const get = (n) => { const k = Object.keys(h).find((x) => x.toLowerCase() === n); return k ? String(h[k]).toLowerCase() : ""; };
   if (!/^application\/pdf\b/.test(get("content-type")) || /^attachment/.test(get("content-disposition"))) return false;

@@ -56,7 +56,7 @@ function mainBar() {
   const tc = h("span", { class: "tc" + (t.private ? " priv" : ""), text: cap(S.tabs.count || 0, ":D") });
   return [h("div", { class: "navg" }, nav), pill,
     S.prefs.ai ? h("button", { class: "ib tile", title: "Ask AI", act: () => inv("ai.panel.toggle") }, ico("ai")) : null,
-    h("button", { class: "ib", title: "Spotify and lyrics", act: () => openMusic() }, ico("music")),
+    h("button", { class: "ib", title: "Spotify in a side window (right-click: lyrics and search)", act: () => inv("spotify.panel"), on: { contextmenu: (e) => { e.preventDefault(); openMusic(); } } }, ico("music")),
     dlButton(), msgButton(),
     h("button", { class: "ib", title: "Tabs", act: () => openSwitcher() }, tc),
     ib("moreH", "Menu", () => openMenu())];

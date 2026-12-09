@@ -19,6 +19,12 @@ function openMusic() {
     const play = btn("Play in browser", doPlay);
     // h() stores handlers in a WeakMap, so call the extracted function instead of `play.act`.
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doPlay(); } });
+    const side = h("button", { class: "set-row click", act: async () => {
+      const open = await inv("spotify.panel");
+      toast(open ? "Spotify opened on the side" : "Spotify closed. Music keeps playing");
+    } }, h("div", { class: "main" },
+      h("div", { class: "t1", text: "Spotify in a side window" }),
+      h("div", { class: "t2", text: "The real Spotify web player next to your page, like the server chat. Closing it keeps the music playing." })));
     const on = !!(MUSIC.state && MUSIC.state.on);
     const sw = h("span", { class: "sw-t" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false" });
     const toggle = h("button", { class: "set-row click", act: async () => {
@@ -31,7 +37,7 @@ function openMusic() {
         h("div", { class: "t1", text: "Lyrics on every tab" }),
         h("div", { class: "t2", text: "One lyric line follows the song at the top of every tab." })), sw);
     const s = MUSIC.state && MUSIC.state.track;
-    b.append(h("div", { class: "row" }, input, play), toggle,
+    b.append(side, h("div", { class: "row" }, input, play), toggle,
       h("div", { class: "t2", text: s ? "Now playing: " + s.title + (s.artist ? " — " + s.artist : "") : "No Spotify tab playing yet" }),
       h("div", { class: "t2", text: "Open a track, playlist or search in the browser. Lyrics are fetched locally from LRCLIB." }));
     setTimeout(() => { input.focus(); input.select(); }, 30);

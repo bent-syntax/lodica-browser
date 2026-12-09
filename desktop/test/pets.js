@@ -14,7 +14,7 @@ const put = (o) => { pets._reset(); fs.writeFileSync(path.join(userData, "pets.j
 assert.strictEqual(Object.keys(pets.KINDS).length, 60, "sixty kinds");
 let s = pets.state();
 assert.strictEqual(s.coins, 0);
-assert.ok(s.on);
+assert.strictEqual(s.on, false, "the zoo is off until it is switched on");
 assert.strictEqual(s.animals.length, 1, "a new zoo starts with one ant");
 assert.deepStrictEqual(s.shop.map((k) => k.kind), ["ant", "ladybug"], "only the owned kinds and the next one show");
 assert.strictEqual(pets.buy("ant").ok, false, "cannot buy without coins");
