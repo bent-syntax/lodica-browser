@@ -149,12 +149,41 @@ async function suggest(text) {
   return hist.concat(eng).slice(0, 10);
 }
 
+let lastFind = "";
+const PDF_VIEWER = /^lodica:\/\/pdf\/web\/viewer\.html/i;
+/** Find in the PDF viewer: pdf.js only draws the pages you see, so the page-text search of Chromium misses most of a PDF; its own find searches all of it. */
+async function pdfFind(wc, text, forward, fresh) {
+  const q = JSON.stringify(text), type = fresh ? "" : "again";
+  const run = (code) => wc.executeJavaScript(code, true).catch(() => null);
+  await run(`(() => { const A = window.PDFViewerApplication; if (!A || !A.eventBus) return; A.eventBus.dispatch("find", { source: window, type: ${JSON.stringify(type)}, query: ${q}, caseSensitive: false, entireWord: false, highlightAll: true, findPrevious: ${forward === false}, matchDiacritics: true }); })()`);
+  // The count arrives a moment later (lodica-edit.js keeps the latest in window.__lodicaFind).
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    const r = await run("window.__lodicaFind || null");
+    if (r && r.total != null && r.q === text) { d.ui.push("find", { cur: r.current || 0, total: r.total }); return; }
+  }
+  d.ui.push("find", { cur: 0, total: 0 });
+}
+
 function find(text, forward) {
   const wc = curWc();
   if (!wc) return false;
   text = str(text);
-  if (!text) { wc.stopFindInPage("clearSelection"); d.ui.push("find", { cur: 0, total: 0 }); return true; }
-  wc.findInPage(text, { forward: forward !== false, findNext: false });
+  const pdf = PDF_VIEWER.test(wc.getURL());
+  if (!text) {
+    lastFind = "";
+    if (pdf) wc.executeJavaScript(`(() => { const A = window.PDFViewerApplication; if (A && A.eventBus) A.eventBus.dispatch("find", { source: window, type: "", query: "", caseSensitive: false, entireWord: false, highlightAll: false, findPrevious: false }); })()`, true).catch(() => {});
+    else wc.stopFindInPage("clearSelection");
+    d.ui.push("find", { cur: 0, total: 0 });
+    return true;
+  }
+  // A search is new when the text, the tab or the page changed.
+  const key = wc.id + "|" + wc.getURL() + "|" + text;
+  const fresh = key !== lastFind;
+  lastFind = key;
+  if (pdf) { pdfFind(wc, text, forward, fresh); return true; }
+  // Electron wants findNext true for the first request of a search and false for the follow-ups (the other way round finds nothing).
+  wc.findInPage(text, { forward: forward !== false, findNext: fresh });
   return true;
 }
 

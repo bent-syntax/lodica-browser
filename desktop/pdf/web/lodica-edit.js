@@ -26,7 +26,7 @@
       }
       try { window.getSelection().removeAllRanges(); } catch { /* none */ }
     }
-    if (btn) btn.classList.toggle("on", on);
+    if (btn) { btn.classList.toggle("on", on); btn.classList.toggle("toggled", on); }
     if (on) say("Click a word to edit it");
   }
 
@@ -126,16 +126,37 @@
     const bar = document.getElementById("toolbarViewerRight");
     if (!bar || document.getElementById("lodicaEditText")) return !!bar;
     btn = document.createElement("button");
-    btn.id = "lodicaEditText"; btn.className = "toolbarButton"; btn.type = "button"; btn.textContent = "Edit text"; btn.title = "Click a word to change it";
+    btn.id = "lodicaEditText"; btn.className = "toolbarButton"; btn.type = "button"; btn.title = "Edit text: click a word to change it"; btn.setAttribute("aria-label", "Edit text");
     btn.addEventListener("click", () => setMode(!on));
     saveBtn = document.createElement("button");
-    saveBtn.id = "lodicaSaveEdited"; saveBtn.className = "toolbarButton"; saveBtn.type = "button"; saveBtn.textContent = "Save edited PDF"; saveBtn.hidden = true;
+    saveBtn.id = "lodicaSaveEdited"; saveBtn.className = "toolbarButton"; saveBtn.type = "button"; saveBtn.title = "Save the edited PDF"; saveBtn.setAttribute("aria-label", "Save edited PDF"); saveBtn.hidden = true;
     saveBtn.addEventListener("click", save);
     bar.insertBefore(saveBtn, bar.firstChild);
     bar.insertBefore(btn, bar.firstChild);
     return true;
   }
-  const t = setInterval(() => { if (window.PDFViewerApplication && mount()) clearInterval(t); }, 200);
+  // The find bar of the tab (Ctrl+F in Lodica) searches the whole PDF through pdf.js: keep its latest result where the app can read it.
+  const hookFind = () => {
+    const A = app();
+    if (!A || !A.eventBus || hookFind.done) return !!(A && A.eventBus && hookFind.done);
+    hookFind.done = true;
+    const set = (e) => { const m = e && e.matchesCount; if (m) window.__lodicaFind = { current: m.current, total: m.total, q: (A.findController && A.findController.state && A.findController.state.query) || "" }; };
+    A.eventBus.on("updatefindmatchescount", set);
+    A.eventBus.on("updatefindcontrolstate", set);
+    return true;
+  };
+  // The tab is named after the file, not after the address of the viewer's file route ("f").
+  const wanted = (() => {
+    try {
+      const inner = new URL(new URLSearchParams(location.search).get("file"), location.href).searchParams.get("u") || "";
+      const last = new URL(inner).pathname.split("/").filter(Boolean).pop() || "";
+      return decodeURIComponent(last);
+    } catch { return ""; }
+  })();
+  const fixTitle = () => { if (wanted && (document.title === "f" || document.title === "" || /^PDF\.js viewer$/i.test(document.title))) document.title = wanted; };
+  fixTitle();
+  new MutationObserver(fixTitle).observe(document.querySelector("title") || document.head, { childList: true, subtree: true, characterData: true });
+  const t = setInterval(() => { if (window.PDFViewerApplication && mount()) { hookFind(); clearInterval(t); } }, 200);
   // A PDF that has not opened after a few seconds: say why on screen (what the file request answered), so a blank viewer can be traced.
   setTimeout(async () => {
     const A = app();

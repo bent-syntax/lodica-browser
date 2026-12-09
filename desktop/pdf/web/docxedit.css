@@ -1,7 +1,9 @@
 body{margin:0;background:#2a2a2e;font:13px system-ui,"Segoe UI",sans-serif}
-#bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:8px 12px;background:#1c1c1f;z-index:10;color:#ddd}
-#bar button{background:#3a3a40;color:#eee;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
-#bar button:disabled{opacity:.5;cursor:default}
+/* The bar looks like the PDF viewer's toolbar: same height, colour, border and flat buttons */
+#bar{position:sticky;top:0;display:flex;gap:4px;align-items:center;height:32px;box-sizing:border-box;padding:0 8px;background:rgb(56 56 61);border-bottom:1px solid rgb(12 12 13);box-shadow:0 1px 0 rgba(255,255,255,.04);z-index:10;color:#fff}
+#bar button{background:transparent;color:#fff;border:0;border-radius:2px;height:28px;padding:0 10px;cursor:pointer;font:inherit}
+#bar button:hover:not(:disabled){background:rgba(255,255,255,.12)}
+#bar button:disabled{opacity:.4;cursor:default}
 #bar .sp{flex:1}#msg{color:#bbb;font-size:12px}
 #page{padding:8px 0 40px}
 /* docx-preview draws each page as a white section with the file's own size, margins, fonts and tables */

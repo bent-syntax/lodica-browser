@@ -165,6 +165,7 @@ function viewPdf(details) {
   const h = details.responseHeaders || {};
   const get = (n) => { const k = Object.keys(h).find((x) => x.toLowerCase() === n); return k ? String(h[k]).toLowerCase() : ""; };
   if (!/^application\/pdf\b/.test(get("content-type")) || /^attachment/.test(get("content-disposition"))) return false;
+  (global.lodicaPdfTaken = global.lodicaPdfTaken || new Set()).add(details.url);
   const wc = details.webContents;
   const target = "lodica://pdf/web/viewer.html?file=" + encodeURIComponent("lodica://pdf/f?u=" + encodeURIComponent(details.url));
   setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(target).catch(() => {}); });

@@ -211,6 +211,8 @@ function wire(t, wc) {
   wc.on("did-stop-loading", () => { t.loading = false; t.progress = 1; snapshot(t); pushTab(t); });
   wc.on("did-fail-load", (_, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
+    // The load that was cancelled on purpose because the built-in PDF viewer takes the address over: no error page, the viewer is already loading.
+    if (global.lodicaPdfTaken && global.lodicaPdfTaken.delete(url)) return;
     t.loading = false; t.progress = 1;
     if (!errorpage.isErrorUrl(url) && !errorpage.isActionUrl(url) && /^(https?|file):/i.test(url)) {
       errorpage.crashLog({ kind: "load-failed", reason: desc + " (" + code + ")", url });

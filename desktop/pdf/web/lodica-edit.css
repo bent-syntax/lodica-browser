@@ -1,7 +1,10 @@
 /* Edit text mode for the PDF viewer (lodica-edit.js). */
-#lodicaEditText{width:auto;padding:0 10px;font-size:13px;color:inherit}
-#lodicaEditText.on{background:#F59E0B;color:#1A1300}
-#lodicaSaveEdited{width:auto;padding:0 10px;font-size:13px;color:inherit}
+/* Icon buttons like the rest of the viewer's toolbar (same size, same icon colour, same toggled look) */
+#lodicaEditText,#lodicaSaveEdited{width:var(--toolbar-height,32px);padding:0}
+#lodicaEditText::before,#lodicaSaveEdited::before{content:"";display:inline-block;width:16px;height:16px;background-color:var(--toolbar-icon-bg-color,#fff);-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;vertical-align:middle}
+#lodicaEditText::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 4h16v5h-2V6h-5v12h2.5v2h-7v-2H11V6H6v3H4z'/></svg>")}
+#lodicaSaveEdited::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 3h11l4 4v14H5zm2 2v5h9V5zm0 8v6h10v-6z'/></svg>")}
+#lodicaEditText.toggled{background-color:var(--button-hover-color,rgba(255,255,255,.15))}
 #lodicaSaveEdited[hidden]{display:none}
 .lodica-edit .textLayer span{cursor:text}
 .lodica-edit .textLayer span:hover{outline:1px solid rgba(245,158,11,.9);background:rgba(245,158,11,.15)}

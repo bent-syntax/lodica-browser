@@ -21,12 +21,12 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     + "@keyframes u{to{transform:translateY(-34px);opacity:0}}:host(.paused) .a,:host(.paused) .a i{animation-play-state:paused}"
     + ".m{position:absolute;right:8px;bottom:6px;width:30px;height:26px;border-radius:8px;background:var(--bg,#202226);border:1px solid var(--ln,#33363C);pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 7px;box-sizing:border-box;opacity:.85}"
     + ".m:hover{opacity:1}.m b{display:block;height:2px;border-radius:1px;background:var(--tx,#ECEDEE)}"
-    + ".w{position:absolute;right:8px;bottom:38px;width:340px;max-height:min(70vh,560px);overflow:auto;background:var(--bg,#202226);color:var(--tx,#ECEDEE);border:1px solid var(--ln,#33363C);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:auto;font:13px system-ui,sans-serif;padding:8px}"
+    + ".w{position:absolute;right:8px;bottom:38px;width:480px;max-width:calc(100vw - 16px);max-height:min(70vh,560px);overflow:auto;background:var(--bg,#202226);color:var(--tx,#ECEDEE);border:1px solid var(--ln,#33363C);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:auto;font:13px system-ui,sans-serif;padding:8px}"
     + ".hd{position:sticky;top:-8px;z-index:1;margin:-8px -8px 4px;padding:8px 14px 8px;background:var(--bg,#202226);border-bottom:1px solid var(--ln,#33363C)}.hd h3{margin:0 0 2px;font-size:15px;font-weight:600}.hd .s{color:var(--mu,#A0A4AB);font-size:12px}.hd label{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--mu,#A0A4AB)}"
     + ".w input[type=number]{width:46px;background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border:1px solid var(--ln,#33363C);border-radius:6px;padding:2px 4px;font:12px system-ui,sans-serif}"
     + ".r{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px}.r:hover{background:var(--rz,#2B2E33)}.r .e{font-size:22px;width:28px;text-align:center}"
-    + ".r .t{flex:1;min-width:0}.r .t div:first-child{font-weight:500}.r .t div+div{color:var(--mu,#A0A4AB);font-size:12px}"
-    + ".r button{font:500 12px system-ui,sans-serif;border:1px solid var(--ln,#33363C);background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}"
+    + ".r .t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.r .t div:first-child{font-weight:500}.r .t div+div{color:var(--mu,#A0A4AB);font-size:12px}"
+    + ".r button,.r input{flex:none}.r button{font:500 12px system-ui,sans-serif;border:1px solid var(--ln,#33363C);background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}"
     + ".r button.b{background:var(--am,#F59E0B);border-color:var(--am,#F59E0B);color:#1A1300}.r button:disabled{opacity:.4;cursor:default}";
   const toast = (x, text) => {
     const p = document.createElement("span");
@@ -114,7 +114,6 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
         cap.addEventListener("change", () => ipcRenderer.invoke("pets:cfg", { kind: k.kind, max: cap.value }).then(draw).catch(() => {}));
         row.append(up, eye, cap);
       }
-      row.style.flexWrap = "wrap";
       panel.append(row);
     }
     panel.scrollTop = keep;
