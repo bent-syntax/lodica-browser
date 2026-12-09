@@ -57,7 +57,7 @@ assert.ok(read("main/commands.js").includes('on("qrHold"'));
 
 const roomUi = read("ui/js/room.js");
 assert.ok(roomUi.includes("to the LEFT of the pointer"));
-assert.ok(roomUi.includes("Math.round(x - w - 8)") && roomUi.includes("innerHeight - hh - 8") && roomUi.includes("innerWidth - w - 8"));
+assert.ok(roomUi.includes("innerWidth - 360 + 8") && roomUi.includes("innerHeight - hh - 8") && roomUi.includes("innerWidth - w - 8"), "the reaction popup stays inside the chat column and the window");
 assert.ok(!roomUi.includes("innerWidth - 220"));
 const roomKt = fs.readFileSync(path.join(__dirname, "..", "..", "android/app/src/main/java/be/syntaxya/lodica/ui/RoomScreen.kt"), "utf8");
 assert.ok(roomKt.includes("horizontalScroll(rememberScrollState())") && roomKt.includes("horizontalArrangement = Arrangement.spacedBy(4.dp)"));
