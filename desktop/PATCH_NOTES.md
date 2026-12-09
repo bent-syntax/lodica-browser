@@ -1,3 +1,9 @@
+## 1.22.25
+
+- Find in a tab works again, and in a PDF it searches the whole file. PDF tabs are named after the file.
+- A PDF opens on the first try (no more reloading twice).
+- Edit text and Save in the PDF viewer, and the Word editor bar, now look like the viewer toolbar. The zoo menu keeps each animal on one line.
+
 ## 1.22.24
 
 - Zoo: hide single animals, set how many of each kind and how many in total walk at once (50 by default; the least profitable hide first). Tapping an animal pays 10 seconds of what it earns. The menu keeps your coins at the top and uses the browser colours. No animals in the Spotify window.
