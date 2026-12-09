@@ -18,6 +18,14 @@
   function setMode(v) {
     on = !!v;
     document.body.classList.toggle("lodica-edit", on);
+    // Turning it off: the word that was edited last stops looking selected. Its new text stays (and still gets saved), only the highlight goes.
+    if (!on) {
+      for (const el of document.querySelectorAll(".lodica-editing")) {
+        el.classList.remove("lodica-editing"); el.classList.add("lodica-edited"); el.removeAttribute("contenteditable");
+        if (document.activeElement === el) el.blur();
+      }
+      try { window.getSelection().removeAllRanges(); } catch { /* none */ }
+    }
     if (btn) btn.classList.toggle("on", on);
     if (on) say("Click a word to edit it");
   }
@@ -44,6 +52,7 @@
     const where = place(span);
     if (!where) return;
     if (!edits.has(span)) edits.set(span, Object.assign({ old: span.textContent, now: span.textContent }, where));
+    span.classList.remove("lodica-edited");
     span.classList.add("lodica-editing");
     span.setAttribute("contenteditable", "plaintext-only");
     span.spellcheck = true;

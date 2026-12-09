@@ -1,3 +1,7 @@
+## 1.22.23
+
+- Fixes and new features from this round are in the desktop app; Android keeps its group and live share updates.
+
 ## 1.22.22
 
 - Server chat groups and live share links are included from the last releases.

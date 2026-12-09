@@ -1,3 +1,10 @@
+## 1.22.23
+
+- Spotify opens in a side window next to your page, like the server chat. Right-click its toolbar button for lyrics and search.
+- Zoo: off by default, animals keep their place when you switch tabs, show how many of each kind you own (growing past 5), and appear without reloading the tab.
+- Server chat: right-click a message to copy just that message. Editing text in a PDF, or moving page parts, no longer leaves the last item highlighted after you switch it off.
+- Reports that are PDFs (school portals) fall back to the normal viewer when the built-in one cannot read them.
+
 ## 1.22.22
 
 - PDFs: the PDF viewer's library was missing from the installed app, so PDFs from your computer stayed blank. It is included now.

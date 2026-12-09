@@ -2219,6 +2219,8 @@ if (window === window.top && /^https?:$/.test(location.protocol) && !/^gemini\.g
     }
   }
   function setMode(m) {
+    // Leaving move mode (or switching tool): the element that was last under the pointer must not stay outlined.
+    if (hover) { hover.style.removeProperty("outline"); hover = null; }
     mode = mode === m ? "" : m;
     if (!mode) { if (host) host.remove(); host = bar = null; document.documentElement.style.cursor = ""; return; }
     if (!host) { host = null; bar = null; }

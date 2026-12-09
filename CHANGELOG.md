@@ -2,6 +2,14 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.23 (versionCode 323)
+
+- Desktop: Spotify opens in a side window next to your page, like the server chat. Right-click its toolbar button for lyrics and search.
+- Desktop: Zoo: off by default, animals keep their place when you switch tabs, show how many of each kind you own (growing past 5), and appear without reloading the tab.
+- Desktop: Server chat: right-click a message to copy just that message. Editing text in a PDF, or moving page parts, no longer leaves the last item highlighted after you switch it off.
+- Desktop: Reports that are PDFs (school portals) fall back to the normal viewer when the built-in one cannot read them.
+- Android: Fixes and new features from this round are in the desktop app; Android keeps its group and live share updates.
+
 ## 1.22.22 (versionCode 322)
 
 - Desktop: PDFs: the PDF viewer's library was missing from the installed app, so PDFs from your computer stayed blank. It is included now.
