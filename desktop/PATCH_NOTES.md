@@ -1,3 +1,9 @@
+## 1.22.24
+
+- Zoo: hide single animals, set how many of each kind and how many in total walk at once (50 by default; the least profitable hide first). Tapping an animal pays 10 seconds of what it earns. The menu keeps your coins at the top and uses the browser colours. No animals in the Spotify window.
+- Spotify side window: the whole player fits now.
+- Server chat: double-click a message for reactions, hold it for its look, and the reaction popup is no longer cut off.
+
 ## 1.22.23
 
 - Spotify opens in a side window next to your page, like the server chat. Right-click its toolbar button for lyrics and search.

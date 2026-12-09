@@ -1,3 +1,7 @@
+## 1.22.24
+
+- Desktop-only changes in this release; Android keeps its group and live share updates.
+
 ## 1.22.23
 
 - Fixes and new features from this round are in the desktop app; Android keeps its group and live share updates.

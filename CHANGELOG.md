@@ -2,6 +2,13 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.24 (versionCode 324)
+
+- Desktop: Zoo: hide single animals, set how many of each kind and how many in total walk at once (50 by default; the least profitable hide first). Tapping an animal pays 10 seconds of what it earns. The menu keeps your coins at the top and uses the browser colours. No animals in the Spotify window.
+- Desktop: Spotify side window: the whole player fits now.
+- Desktop: Server chat: double-click a message for reactions, hold it for its look, and the reaction popup is no longer cut off.
+- Android: Desktop-only changes in this release; Android keeps its group and live share updates.
+
 ## 1.22.23 (versionCode 323)
 
 - Desktop: Spotify opens in a side window next to your page, like the server chat. Right-click its toolbar button for lyrics and search.
