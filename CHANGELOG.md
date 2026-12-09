@@ -2,6 +2,12 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.22 (versionCode 322)
+
+- Desktop: PDFs: the PDF viewer's library was missing from the installed app, so PDFs from your computer stayed blank. It is included now.
+- Desktop: Zoo: a menu (three stripes, bottom right of a page) to buy and upgrade animals. There are 60 kinds and upgrades have no top level.
+- Android: Server chat groups and live share links are included from the last releases.
+
 ## 1.22.21 (versionCode 321)
 
 - Desktop: PDFs: the built-in viewer's files are read straight from disk, which should fix a blank viewer for PDFs opened from your computer. If it still fails, a note at the bottom says which file could not load.

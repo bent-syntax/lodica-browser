@@ -1,3 +1,7 @@
+## 1.22.22
+
+- Server chat groups and live share links are included from the last releases.
+
 ## 1.22.21
 
 - Server chat and live share fixes from this round are all in.
