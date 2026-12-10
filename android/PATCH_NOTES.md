@@ -1,3 +1,7 @@
+## 1.22.26
+
+- Desktop-only changes in this release.
+
 ## 1.22.25
 
 - Desktop-only changes in this release.

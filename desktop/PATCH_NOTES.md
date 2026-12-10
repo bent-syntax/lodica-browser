@@ -1,3 +1,8 @@
+## 1.22.26
+
+- Addresses on your Tailscale connect the VPN first, then load. Animals only earn while Lodica is open.
+- Animals can roam the whole page or the whole desktop, with muddy footprints, notes and a cursor thief (all switchable in the zoo menu).
+
 ## 1.22.25
 
 - Find in a tab works again, and in a PDF it searches the whole file. PDF tabs are named after the file.
