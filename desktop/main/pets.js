@@ -24,13 +24,13 @@ const LIST = [
 const KINDS = {};
 LIST.forEach(([id, emoji, name], i) => { KINDS[id] = { id, emoji, name, tier: i, cost: Math.round(10 * Math.pow(4.6, i)), rate: 0.1 * Math.pow(3.7, i) }; });
 const ORDER = LIST.map((k) => k[0]);
-const GROW = 1.15, OFFLINE_MAX = 24 * 3600;
+const GROW = 1.15, OFFLINE_MAX = 60;
 
 let st = null;
 const load = () => {
   if (st) return st;
   const o = store.load("pets", null);
-  st = { coins: Number(o && o.coins) || 0, animals: Object.assign({ ant: 1 }, o && o.animals), levels: Object.assign({}, o && o.levels), cfg: { max: Number.isFinite(o && o.cfg && o.cfg.max) ? o.cfg.max : 50, kinds: Object.assign({}, o && o.cfg && o.cfg.kinds) }, last: Number(o && o.last) || Date.now(), taps: Number(o && o.taps) || 0 };
+  st = { coins: Number(o && o.coins) || 0, animals: Object.assign({ ant: 1 }, o && o.animals), levels: Object.assign({}, o && o.levels), cfg: { roam: !!(o && o.cfg && o.cfg.roam), desk: !!(o && o.cfg && o.cfg.desk), prints: !!(o && o.cfg && o.cfg.prints), notes: !!(o && o.cfg && o.cfg.notes), thief: !!(o && o.cfg && o.cfg.thief), max: Number.isFinite(o && o.cfg && o.cfg.max) ? o.cfg.max : 50, kinds: Object.assign({}, o && o.cfg && o.cfg.kinds) }, last: Number(o && o.last) || Date.now(), taps: Number(o && o.taps) || 0 };
   return st;
 };
 const mult = (k, s) => Math.pow(2, Number(s.levels[k]) || 0);
@@ -44,6 +44,7 @@ const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) |
 /** Display settings: how many animals show at all (the least profitable hide first), and per kind whether it shows and how many of it. */
 function setCfg(o) {
   const s = load();
+  for (const f of ["roam", "desk", "prints", "notes", "thief"]) if (o && typeof o[f] === "boolean") s.cfg[f] = o[f];
   if (o && o.max != null) s.cfg.max = clampInt(o.max, 0, 300);
   if (o && KINDS[o.kind]) {
     const c = Object.assign({}, s.cfg.kinds[o.kind]);
@@ -55,7 +56,7 @@ function setCfg(o) {
   return state();
 }
 
-/** Adds what the animals earned since the last time (also covers the time the app was closed). */
+/** Adds what the animals earned since the last time (only while the browser is open: a gap longer than a minute, such as the app being closed, pays nothing). */
 function tick() {
   const s = load(), now = Date.now();
   s.coins += rate(s) * Math.min(OFFLINE_MAX, Math.max(0, (now - s.last) / 1000));
@@ -80,7 +81,7 @@ function state() {
   const s = load();
   return {
     on: prefs.p.pets === true, coins: s.coins, rate: rate(s), taps: s.taps, kinds: ORDER.length,
-    max: s.cfg.max, theme: global.lodicaTheme || null,
+    max: s.cfg.max, roam: s.cfg.roam, desk: s.cfg.desk, fx: { prints: s.cfg.prints, notes: s.cfg.notes, thief: s.cfg.thief }, theme: global.lodicaTheme || null,
     animals: ORDER.filter((k) => s.animals[k] > 0).map((kind) => ({ kind, n: s.animals[kind], emoji: KINDS[kind].emoji, tier: KINDS[kind].tier, rate: KINDS[kind].rate * mult(kind, s), show: kcfg(kind, s).show, kmax: kcfg(kind, s).max })),
     shop: visible(s).map((id) => ({ kind: id, emoji: KINDS[id].emoji, name: KINDS[id].name, rate: KINDS[id].rate * mult(id, s), price: price(id, s),
       have: s.animals[id] || 0, level: s.levels[id] || 0, upPrice: upPrice(id, s), show: kcfg(id, s).show, kmax: kcfg(id, s).max })),
@@ -122,13 +123,16 @@ function tap(kind) {
 
 /** Tells every open page to redraw its animals (a purchase, or the zoo switched on or off), so a tab opened earlier does not need a reload. */
 function changed() {
+  try { require("./petsdesk").sync(prefs.p.pets === true && load().cfg.desk); } catch { /* tests run without electron */ }
   try { for (const wc of require("electron").webContents.getAllWebContents()) if (!wc.isDestroyed()) wc.send("pets:changed"); } catch { /* no windows */ }
 }
 
 function init() {
   const { ipcMain } = require("electron");
+  setInterval(() => { try { tick(); } catch { /* not ready */ } }, 15000).unref();
   // The Spotify side window never gets animals: they would cover its player.
-  ipcMain.handle("pets:state", (e) => { const o = state(); return o.on && e.sender.id !== global.lodicaSpotifyWcId ? { on: true, animals: o.animals, coins: o.coins, max: o.max } : { on: false }; });
+  ipcMain.handle("pets:state", (e) => { const o = state(); return o.on && e.sender.id !== global.lodicaSpotifyWcId ? { on: true, animals: o.animals, coins: o.coins, max: o.max, roam: o.roam, desk: o.desk, fx: o.fx } : { on: false }; });
+  ipcMain.on("pets:hit", (e, hit) => { const w = require("electron").BrowserWindow.fromWebContents(e.sender); if (w && !w.isDestroyed()) w.setIgnoreMouseEvents(!hit, { forward: true }); });
   ipcMain.handle("pets:cfg", (e, o) => { const r = setCfg(o && typeof o === "object" ? o : {}); changed(); return r; });
   ipcMain.handle("pets:full", () => state());
   ipcMain.handle("pets:buy", (e, kind) => { const r = buy(String(kind)); if (r.ok) changed(); return r; });

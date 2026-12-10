@@ -21,11 +21,11 @@ assert.strictEqual(pets.buy("ant").ok, false, "cannot buy without coins");
 assert.strictEqual(pets.buy("dragon").ok, false, "a kind that is not unlocked cannot be bought");
 assert.strictEqual(pets.buy("nope").ok, false);
 
-// Half a day closed: the ant earned 0.1 * 43200 coins. More than a day pays one day only.
+// Closed for half a day: nothing earned. A gap of 30 s while open pays 3 coins (0.1 a second).
 put({ animals: { ant: 1 }, last: Date.now() - 12 * 3600 * 1000 });
-assert.ok(pets.state().coins >= 4300 && pets.state().coins <= 4400);
-put({ animals: { ant: 1 }, last: Date.now() - 10 * 24 * 3600 * 1000 });
-assert.ok(pets.state().coins <= 8700, "offline earnings are capped at a day");
+assert.ok(pets.state().coins <= 6, "time the browser was closed pays only one minute at most");
+put({ animals: { ant: 1 }, last: Date.now() - 30 * 1000 });
+assert.ok(pets.state().coins >= 2.9 && pets.state().coins <= 3.2);
 
 // Buying costs more each time; a new kind opens the next one.
 put({ coins: 1e6, animals: { ant: 1 } });
@@ -63,3 +63,9 @@ assert.strictEqual(z.max, 20);
 assert.strictEqual(pets.setCfg({ max: 99999 }).max, 300, "the overall limit is capped");
 assert.strictEqual(pets.setCfg({ max: -4 }).max, 0);
 console.log("pets ok");
+
+// Roaming and effects settings are plain switches that survive a reload of the state.
+{
+  const r = pets.setCfg({ roam: true, desk: true, prints: true, notes: false, thief: true, bogus: true });
+  assert.ok(r.roam && r.desk && r.fx.prints && r.fx.thief && !r.fx.notes, "roam, desktop and effects switches are stored");
+}

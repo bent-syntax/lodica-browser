@@ -14,6 +14,11 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
   // One closed shadow root per page; built when the zoo is on, removed when it is off, and redrawn when something changed
   // (the main process tells every page), so a tab that was open earlier never needs a reload.
   let host = null, root = null, panel = null, timer = 0, sig = "", ready = false;
+  const DESK = location.protocol === "lodica:" && location.hash === "#pets-desk";
+  // Settings from the main process: roam the whole page, roam over the desktop, and the effects (footprints, notes, cursor thief).
+  let OPT = { roam: false, desk: false, fx: {} }, movers = [], raf = 0, lastT = 0, mouse = { x: -1, y: -1 }, thief = null, noteTimer = 0, lastHit = false;
+  const pos = new Map(), prints = [];
+  const NOTES = ["Drink some water 💧", "Stretch your back", "Have you saved your work?", "Look away from the screen for 20 seconds", "Time for a short walk?", "Did you reply to that message?", "I found this note: buy milk 🥛", "Check your tabs: too many open?", "Remember to breathe", "I wrote this myself: hello!", "Snack time?", "Sit up straight"];
   const CSS = ".a{position:absolute;bottom:2px;line-height:1;pointer-events:auto;cursor:pointer;user-select:none;animation:w var(--d) linear infinite alternate}"
     + ".a i{display:block;font-style:normal;transform-origin:50% 100%;animation:f calc(var(--d)*2) steps(1) infinite,h .7s ease-in-out infinite alternate}"
     + "@keyframes w{from{left:2%}to{left:90%}}@keyframes f{0%{transform:scaleX(-1)}50%{transform:scaleX(1)}}@keyframes h{to{margin-bottom:5px}}"
@@ -27,10 +32,17 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     + ".r{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px}.r:hover{background:var(--rz,#2B2E33)}.r .e{font-size:22px;width:28px;text-align:center}"
     + ".r .t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.r .t div:first-child{font-weight:500}.r .t div+div{color:var(--mu,#A0A4AB);font-size:12px}"
     + ".r button,.r input{flex:none}.r button{font:500 12px system-ui,sans-serif;border:1px solid var(--ln,#33363C);background:var(--rz,#2B2E33);color:var(--tx,#ECEDEE);border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}"
+    + ".a.g{animation:none;left:0;top:0;bottom:auto;will-change:transform}.a.g i{animation:h .7s ease-in-out infinite alternate}"
+    + ".f{position:absolute;left:0;top:0;font-size:12px;opacity:.55;pointer-events:none;animation:fo 8s linear forwards}@keyframes fo{to{opacity:0}}"
+    + ".n{position:absolute;bottom:100%;left:50%;margin-bottom:4px;transform:translateX(-50%);white-space:nowrap;font:500 13px system-ui,sans-serif;line-height:1.3;color:#1B1C1F;background:#fff;border-radius:10px;padding:5px 9px;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none}"
+    + ".k{position:absolute;right:-6px;top:-4px;font-size:16px}"
+    + ".w .o{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}.w .o label{margin:0}"
     + ".r button.b{background:var(--am,#F59E0B);border-color:var(--am,#F59E0B);color:#1A1300}.r button:disabled{opacity:.4;cursor:default}";
-  const toast = (x, text) => {
+  const toast = (x, text, y) => {
     const p = document.createElement("span");
-    p.className = "p"; p.textContent = text; p.style.left = x + "px"; root.append(p);
+    p.className = "p"; p.textContent = text; p.style.left = x + "px";
+    if (OPT.roam || OPT.desk || OPT.fx.prints || DESK) { p.style.bottom = "auto"; p.style.top = (y - 30) + "px"; }
+    root.append(p);
     setTimeout(() => p.remove(), 1300);
   };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
@@ -51,27 +63,98 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     out.sort((x, y) => y.profit - x.profit);
     return out.slice(0, LIMIT);
   };
+  const mk = (emoji, size, g) => {
+    const el = document.createElement("span"); el.className = "a" + (g ? " g" : "");
+    el.style.fontSize = (26 * size).toFixed(1) + "px";
+    const i = document.createElement("i"); i.textContent = emoji; el.append(i);
+    return { el, i };
+  };
+  const W = () => window.innerWidth, H = () => window.innerHeight;
+  const aim = (m) => { m.tx = 8 + Math.random() * Math.max(10, W() - 60); m.ty = 8 + Math.random() * Math.max(10, H() - 50); m.wait = Math.random() < 0.3 ? 1 + Math.random() * 3 : 0; };
+  const drop = (m) => {
+    const f = document.createElement("span"); f.className = "f"; f.textContent = "🐾";
+    f.style.transform = "translate(" + (m.x + 8).toFixed(0) + "px," + (m.y + m.size * 22).toFixed(0) + "px) rotate(" + (Math.atan2(m.ty - m.y, m.tx - m.x) * 57.3 + 90).toFixed(0) + "deg)";
+    root.append(f); prints.push(f);
+    setTimeout(() => { f.remove(); prints.shift(); }, 8000);
+    while (prints.length > 150) prints.shift().remove();
+  };
+  const remove = (m) => { m.el.remove(); movers = movers.filter((x) => x !== m); if (thief && thief.m === m) thief = null; };
+  const step = (t) => {
+    raf = requestAnimationFrame(step);
+    const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+    const now = Date.now();
+    for (const m of movers.slice()) {
+      if (m.chase) {
+        if (m.mode === "chase") {
+          if (mouse.x >= 0) { m.tx = mouse.x - 12; m.ty = mouse.y - 14; }
+          if (now > m.until) { remove(m); continue; }
+          if (mouse.x >= 0 && Math.hypot(m.tx - m.x, m.ty - m.y) < 22) {
+            m.mode = "carry"; m.until = now + 5000; m.speed = 150;
+            const k = document.createElement("span"); k.className = "k"; k.textContent = "🖱️"; m.el.append(k);
+            m.tx = m.x < W() / 2 ? -80 : W() + 80; m.ty = m.y;
+          }
+        } else if (now > m.until) { remove(m); continue; }
+      }
+      if (m.wait > 0) { m.wait -= dt; continue; }
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+      if (d < 4) { if (!m.chase) aim(m); continue; }
+      const v = Math.min(m.speed * dt, d);
+      m.x += dx / d * v; m.y += dy / d * v; m.walked += v;
+      if (Math.abs(dx) > 2) m.i.style.transform = "scaleX(" + (dx > 0 ? -1 : 1) + ")";
+      m.el.style.transform = "translate(" + m.x.toFixed(1) + "px," + m.y.toFixed(1) + "px)";
+      if (OPT.fx.prints && !m.chase && m.walked > 70) { m.walked = 0; drop(m); }
+    }
+  };
+  const note = () => {
+    clearTimeout(noteTimer);
+    if (!OPT.fx.notes) return;
+    noteTimer = setTimeout(() => {
+      const list = Array.from(root ? root.querySelectorAll(".a:not(.t)") : []).filter((e) => !e.querySelector(".n"));
+      if (list.length) {
+        const el = list[Math.floor(Math.random() * list.length)], b = document.createElement("div"); b.className = "n";
+        b.textContent = Math.random() < 0.15 ? "You have had Lodica open for " + Math.round(performance.now() / 60000) + " min" : NOTES[Math.floor(Math.random() * NOTES.length)];
+        el.append(b); setTimeout(() => b.remove(), 6000);
+      }
+      note();
+    }, 60000 + Math.random() * 120000);
+  };
+  // One in a hundred taps: another animal of the same kind chases the cursor for 10 seconds; if it catches it, it runs off with it for 5.
+  const steal = (emoji, size, from) => {
+    if (thief || !root) return;
+    const o = mk(emoji, size, true); o.el.classList.add("t"); root.append(o.el);
+    const r = from.getBoundingClientRect();
+    const m = { el: o.el, i: o.i, x: r.left, y: r.top, tx: r.left, ty: r.top, speed: 240, walked: 0, size, chase: true, mode: "chase", until: Date.now() + 10000 };
+    thief = { m }; movers.push(m);
+  };
   const roam = (animals) => {
-    for (const el of root.querySelectorAll(".a")) el.remove();
-    const now = Date.now() / 1000;
+    for (const el of root.querySelectorAll(".a:not(.t)")) el.remove();
+    movers = movers.filter((m) => m.chase);
+    const free = DESK || OPT.roam || OPT.fx.prints, now = Date.now() / 1000;
+    if (!DESK && OPT.desk) return;
     for (const w of walkers(animals)) {
-      const el = document.createElement("span");
-      el.className = "a";
-      const seed = hash(w.key), D = 45 + (seed % 70);
-      // The position comes from the clock, not from when the page loaded: every tab shows the animal in the same place, so nothing jumps back when you switch tabs.
-      el.style.setProperty("--d", D + "s");
-      el.style.animationDelay = "-" + ((now + (seed % (2 * D))) % (2 * D)).toFixed(2) + "s";
-      el.style.fontSize = (26 * w.size).toFixed(1) + "px";
-      const i = document.createElement("i"); i.textContent = w.emoji;
-      i.style.animationDelay = el.style.animationDelay + ", 0s";
-      el.append(i);
+      const o = mk(w.emoji, w.size, free), el = o.el, i = o.i;
+      if (free) {
+        const p = pos.get(w.key) || { x: Math.random() * Math.max(10, W() - 60), y: Math.random() * Math.max(10, H() - 50) };
+        const m = { el, i, x: p.x, y: p.y, speed: 20 + (hash(w.key) % 40), walked: 0, size: w.size, wait: 0 };
+        aim(m); movers.push(m); pos.set(w.key, m);
+        el.style.transform = "translate(" + m.x + "px," + m.y + "px)";
+      } else {
+        // The position comes from the clock, not from when the page loaded: every tab shows the animal in the same place.
+        const seed = hash(w.key), D = 45 + (seed % 70);
+        el.style.setProperty("--d", D + "s");
+        el.style.animationDelay = "-" + ((now + (seed % (2 * D))) % (2 * D)).toFixed(2) + "s";
+        i.style.animationDelay = el.style.animationDelay + ", 0s";
+      }
       el.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         let r; try { r = await ipcRenderer.invoke("pets:tap", w.kind); } catch { return; }
-        toast(ev.clientX, "+" + fmt(r.gain) + " 🪙 " + fmt(r.coins));
+        toast(ev.clientX, "+" + fmt(r.gain) + " 🪙 " + fmt(r.coins), ev.clientY);
+        if (OPT.fx.thief && Math.random() < 0.01) steal(w.emoji, w.size, el);
       });
       root.append(el);
     }
+    cancelAnimationFrame(raf); if (movers.length) raf = requestAnimationFrame(step);
+    note();
   };
   const draw = (z) => {
     if (!panel) return;
@@ -85,12 +168,24 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     // The coins stay at the top while the list scrolls.
     const hd = document.createElement("div"); hd.className = "hd";
     const h3 = document.createElement("h3"); h3.textContent = "🪙 " + fmt(z.coins); hd.append(h3);
-    const sub = document.createElement("div"); sub.className = "s"; sub.textContent = "Earning " + fmt(z.rate) + " a second, also when Lodica is closed. Tap an animal: you get 10 seconds of what it earns."; hd.append(sub);
+    const sub = document.createElement("div"); sub.className = "s"; sub.textContent = "Earning " + fmt(z.rate) + " a second, only while Lodica is open. Tap an animal: you get 10 seconds of what it earns."; hd.append(sub);
     const lab = document.createElement("label"); lab.append("Show at most ");
     const mx = document.createElement("input"); mx.type = "number"; mx.min = "0"; mx.max = "300"; mx.value = String(z.max); mx.title = "The least profitable animals hide first; they keep earning";
     mx.addEventListener("change", () => ipcRenderer.invoke("pets:cfg", { max: mx.value }).then(draw).catch(() => {}));
     lab.append(mx, " animals");
-    hd.append(lab); panel.append(hd);
+    hd.append(lab);
+    const opts = document.createElement("div"); opts.className = "o";
+    const chk = (text, title, on, patch) => {
+      const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!on; l.title = title;
+      c.addEventListener("change", () => ipcRenderer.invoke("pets:cfg", patch(c.checked)).then(draw).catch(() => {}));
+      l.append(c, text); opts.append(l);
+    };
+    chk("Roam the whole page", "Animals walk anywhere on the page, not only along the bottom", z.roam, (v) => ({ roam: v }));
+    chk("Roam over the desktop", "Animals also walk over other windows, such as when you are in Settings or another program", z.desk, (v) => ({ desk: v }));
+    chk("Muddy footprints", "Animals leave footprints where they walk (on the whole page or the desktop)", z.fx && z.fx.prints, (v) => ({ prints: v }));
+    chk("Notes", "Now and then an animal shows a reminder or a note", z.fx && z.fx.notes, (v) => ({ notes: v }));
+    chk("Cursor thief", "One tap in a hundred, another animal of that kind chases your cursor for 10 seconds and runs off with it for 5", z.fx && z.fx.thief, (v) => ({ thief: v }));
+    hd.append(opts); panel.append(hd);
     const act = async (cmd, kind) => {
       let r; try { r = await ipcRenderer.invoke(cmd, kind); } catch { return; }
       if (r && r.ok) draw(r);
@@ -122,7 +217,8 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
   const refresh = () => { if (root && root.activeElement && root.activeElement.tagName === "INPUT") return; ipcRenderer.invoke("pets:full").then(draw).catch(() => {}); };
   const build = () => {
     host = document.createElement("div");
-    host.style.cssText = "all:initial;position:fixed;left:0;right:0;bottom:0;height:0;z-index:2147483646;pointer-events:none";
+    host.style.cssText = "all:initial;position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483646;pointer-events:none";
+    if (DESK) { document.documentElement.style.background = "transparent"; if (document.body) document.body.style.background = "transparent"; }
     root = host.attachShadow({ mode: "closed" });
     const css = document.createElement("style"); css.textContent = CSS; root.append(css);
     const menu = document.createElement("div");
@@ -134,10 +230,10 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
       panel = document.createElement("div"); panel.className = "w"; root.append(panel);
       refresh(); timer = setInterval(refresh, 2000);
     });
-    root.append(menu);
+    if (!DESK) root.append(menu);
     (document.body || document.documentElement).append(host);
   };
-  const teardown = () => { clearInterval(timer); panel = null; if (host) host.remove(); host = root = null; sig = ""; };
+  const teardown = () => { cancelAnimationFrame(raf); clearTimeout(noteTimer); movers = []; thief = null; clearInterval(timer); panel = null; if (host) host.remove(); host = root = null; sig = ""; };
   /** Asks what to draw: nothing when the zoo is off, the animals (rebuilt only when they changed) when it is on. */
   const sync = async () => {
     let s;
@@ -145,7 +241,8 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     if (!s || !s.on) { teardown(); return; }
     if (!host || !host.isConnected) { host = null; build(); sig = ""; }
     LIMIT = Number.isFinite(s.max) ? s.max : 50;
-    const next = JSON.stringify([LIMIT, s.animals.map((a) => [a.kind, a.n, a.show, a.kmax, a.rate])]);
+    OPT = { roam: !!s.roam, desk: !!s.desk, fx: s.fx || {} };
+    const next = JSON.stringify([LIMIT, OPT, s.animals.map((a) => [a.kind, a.n, a.show, a.kmax, a.rate])]);
     if (next !== sig) { sig = next; roam(s.animals); }
     if (panel) refresh();
   };
@@ -153,6 +250,13 @@ if (window.top === window && /^(https?|lodica):$/.test(location.protocol)) {
     ready = true;
     sync();
     ipcRenderer.on("pets:changed", sync);
+    window.addEventListener("mousemove", (ev) => {
+      mouse.x = ev.clientX; mouse.y = ev.clientY;
+      if (DESK && root) {
+        const el = root.elementFromPoint(ev.clientX, ev.clientY), hit = !!(el && el.closest && el.closest(".a"));
+        if (hit !== lastHit) { lastHit = hit; ipcRenderer.send("pets:hit", hit); }
+      }
+    }, { passive: true, capture: true });
     document.addEventListener("visibilitychange", () => { if (host) host.classList.toggle("paused", document.hidden); if (!document.hidden) sync(); });
     window.addEventListener("focus", sync);
   };

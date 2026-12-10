@@ -5,22 +5,27 @@
 html,body{margin:0;height:100%;background:#17181B;color:#ECEDEE;font:15px system-ui,sans-serif}
 #top{padding:12px 16px;border-bottom:1px solid #33363C;font-size:13px;color:#A0A4AB}
 #top b{color:#ECEDEE;font-weight:600}
-#stage{display:flex;align-items:center;justify-content:center;height:calc(100% - 45px);padding:12px;box-sizing:border-box}
+#stage{display:flex;align-items:center;justify-content:center;height:calc(100% - 45px);padding:12px;box-sizing:border-box;overflow:auto}
+#stage.full{display:block;align-items:initial}
+#stage.full img{max-width:none;max-height:none;width:100%}
+#top button,#top a{margin-left:8px;background:#2B2E33;color:#ECEDEE;border:1px solid #33363C;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
 img{max-width:100%;max-height:100%;border-radius:12px;border:1px solid #33363C;background:#000}
 img.phone{border:8px solid #2B2E33;border-radius:28px}
 #note{position:absolute;left:0;right:0;text-align:center;color:#A0A4AB}
 </style></head><body>
-<div id="top"><b id="t">Live page</b> <span id="s"></span></div>
+<div id="top"><b id="t">Live page</b> <span id="s"></span> <button id="m" type="button">Scroll full size</button><a id="o" target="_blank" rel="noopener noreferrer" hidden>Open the page myself</a></div>
 <div id="stage"><div id="note">Waiting for the page…</div><img id="i" alt="" hidden></div>
 <script>
 const sid = location.pathname.split("/").filter(Boolean)[1] || "";
 const $ = (id) => document.getElementById(id);
 let last = "";
+$("m").onclick = () => { const f = $("stage").classList.toggle("full"); $("m").textContent = f ? "Fit to screen" : "Scroll full size"; };
 async function info() {
   try {
     const r = await fetch("/live/" + sid + "/info", { cache: "no-store" }); const o = await r.json();
     if (!o.active) { $("note").textContent = "This live share has ended."; $("i").hidden = true; return false; }
     $("t").textContent = o.title || "Live page"; $("s").textContent = o.away ? "The sharer left the page" : "Read only";
+    if (/^https?:\/\//i.test(o.url || "")) { $("o").href = o.url; $("o").hidden = false; }
     $("i").className = o.plat === "phone" ? "phone" : "";
     return true;
   } catch { return true; }

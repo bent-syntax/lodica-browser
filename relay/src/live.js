@@ -113,7 +113,7 @@ function publicInfo(req, res, h, sid) {
   const s = get(sid);
   if (!s) return h.sendJson(req, res, 200, { active: false });
   const v = view(s);
-  h.sendJson(req, res, 200, { active: true, title: v.title, away: v.away, plat: v.owner.plat });
+  h.sendJson(req, res, 200, { active: true, title: v.title, url: v.url, away: v.away, plat: v.owner.plat });
 }
 
 function reset() { sessions.clear(); }

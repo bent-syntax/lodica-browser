@@ -83,6 +83,7 @@ function applyMode() {
   else { hostSet = null; hostsLevel = ""; cosmetics(true); loadBlocker(); }
 }
 
+const isTailnet = h => /\.ts\.net$/i.test(h) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(h);
 const hostOf = u => { try { return new URL(u).hostname; } catch { return ""; } };
 const isLocal = h => !h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || IP.test(h) || !h.includes(".");
 
@@ -123,6 +124,11 @@ function onBeforeRequest(details, cb) {
   if (details.resourceType === "mainFrame" && /^https?:/.test(details.url)) {
     const to = ownDns(details.url);
     if (to && to !== details.url) return cb({ redirectURL: to });
+  }
+  // A Tailscale address (100.64.0.0/10 or *.ts.net) with the VPN saved but off: connect first, then load the page through the tunnel.
+  if (details.resourceType === "mainFrame" && isTailnet(host)) {
+    const vpn = require("./vpn"), st = vpn.state();
+    if (st.status === "off" && st.hasLink && st.available) return vpn.connect().then(() => cb({}), () => cb({}));
   }
   if (details.resourceType === "mainFrame" && prefs.p.httpsOnly && details.url.startsWith("http://") && !isLocal(host)) {
     return cb({ redirectURL: "https://" + details.url.slice(7) });
