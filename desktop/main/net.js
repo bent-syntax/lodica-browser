@@ -1,8 +1,8 @@
 // Network: Ghostery blocking, HTTPS upgrade, lite mode, headers and the VPS proxy.
 const fs = require("fs");
 const path = require("path");
-const { app, ipcMain } = require("electron");
-const { ElectronBlocker } = require("@ghostery/adblocker-electron");
+const { app, ipcMain, webFrameMain } = require("electron");
+const { ElectronBlocker, Request, adsLists, adsAndTrackingLists, fullLists } = require("@ghostery/adblocker-electron");
 const prefs = require("./prefs");
 const relay = require("./relay");
 
@@ -15,6 +15,20 @@ const DAY = 24 * 3600 * 1000;
 const YT_HOST = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/;
 const YT_AD = /\/(pagead\/|api\/stats\/ads|get_midroll_|ptracking|youtubei\/v1\/player\/ad_break)/;
 const IP = /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])$/i;
+
+// The library's own list of uBlock filter files stops at 2024. The added lists are optional: a year file that does not exist yet
+// is skipped. 8 and 16 are AdGuard Dutch and French.
+const UBO = (adsLists.find(u => u.endsWith("/ublock-origin/filters.txt")) || "").replace(/filters\.txt$/, "");
+const EXTRA = [8, 16].map(n => "https://filters.adtidy.org/extension/ublock/filters/" + n + ".txt");
+if (UBO) for (let y = 2025; y <= new Date().getFullYear(); y++) EXTRA.push(UBO + "filters-" + y + ".txt");
+/** An error page must not be read as a filter list, or it would replace the good cached one. */
+async function fetchList(u) {
+  try {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(u + " HTTP " + r.status);
+    return r;
+  } catch (e) { if (EXTRA.includes(u)) return new Response(""); throw e; }
+}
 
 let blocker = null, deps = null, sessions = [];
 // While the first block list loads, page resources wait for it (at most LOAD_WAIT) instead of slipping through unblocked.
@@ -29,13 +43,19 @@ const fast = () => prefs.p.perfMode === "fast";
 const level = () => (LEVELS.includes(prefs.p.adBlockLevel) ? prefs.p.adBlockLevel : "standard");
 // Only when the server says it can (a relay from before this feature answers 404 and would refuse the login).
 let serverSupport = false;
-const serverAds = () => prefs.p.adBlockMode === "server" && relay.available && serverSupport;
+// With the VPN on, pages do not pass the server, so the browser blocks.
+const serverAds = () => prefs.p.adBlockMode === "server" && relay.available && serverSupport && !require("./vpn").proxyRules();
+let plainLogin = false; // the proxy was logged in to without "+ads", and Chromium keeps that login
 async function checkServer() {
   serverSupport = false;
   if (prefs.p.adBlockMode === "server" && relay.available) {
     try { const [status] = await relay.request("GET", "/api/adblock"); serverSupport = status === 200; } catch { /* offline: the browser blocks */ }
   }
   applyProxy();
+  if (plainLogin && serverAds()) {
+    plainLogin = false;
+    for (const ses of sessions) { try { ses.clearAuthCache?.(); ses.closeAllConnections?.(); } catch { /* closing */ } }
+  }
 }
 
 // "Light": the lightest blocking. The browser fetches the server's ad and tracker host list once a day and refuses those hosts
@@ -58,15 +78,16 @@ async function loadHosts() {
   const use = (txt) => {
     const set = new Set();
     for (const line of String(txt).split("\n")) { const h = line.trim(); if (h) set.add(h); }
-    if (level() === lv && set.size) { hostSet = set; hostsLevel = lv; }
+    if (liteAds() && level() === lv && set.size) { hostSet = set; hostsLevel = lv; blocker = null; }
   };
   let fresh = false;
   try { const st = fs.statSync(file); if (hostsLevel !== lv) use(await fs.promises.readFile(file, "utf8")); fresh = Date.now() - st.mtimeMs < DAY; } catch { /* first run */ }
-  if (fresh) return;
+  if (fresh && hostSet) return;
   try {
     const [status, buf] = await relay.requestRaw("GET", "/api/adblock/hosts?level=" + lv, 60000);
     if (status === 200 && buf && buf.length) { await fs.promises.writeFile(file, buf); use(buf.toString("utf8")); }
   } catch { /* offline: keep the cached list */ }
+  if (liteAds() && !hostSet && !blocker) loadBlocker(); // no host list yet: the browser's own lists
 }
 // The Ghostery page script only runs while Ghostery does the blocking.
 function cosmetics(on) {
@@ -82,7 +103,7 @@ function applyMode() {
   const want = liteAds() ? "lite" : "full";
   if (want === modeNow) return;
   modeNow = want;
-  if (want === "lite") { blocker = null; cosmetics(false); loadHosts(); }
+  if (want === "lite") { cosmetics(false); loadHosts(); }
   else { hostSet = null; hostsLevel = ""; cosmetics(true); loadBlocker(); }
 }
 
@@ -143,16 +164,19 @@ function onBeforeRequest(details, cb) {
   if (details.resourceType === "mainFrame" && prefs.p.httpsOnly && details.url.startsWith("http://") && !isLocal(host)) {
     return cb({ redirectURL: "https://" + details.url.slice(7) });
   }
-  if (!/^https?:/.test(details.url)) return cb({});
-  const page = tab?.host || hostOf(details.referrer) || host;
+  if (!/^(https?|wss?):/.test(details.url)) return cb({});
+  // A page can hide the referrer, not initiatorOrigin. Only web origins count: lodica:// pages have no site of their own.
+  const web = u => (/^https?:/i.test(u || "") ? u : "");
+  const from = web(details.initiatorOrigin) || details.referrer || web(tab?.url);
+  const page = tab?.host || hostOf(from) || host;
   if (LITE_TYPES.has(details.resourceType) && prefs.isLite(page)) return cb({ cancel: true });
   if (details.resourceType === "mainFrame") return cb({});
   if (!prefs.isTrusted(page) && !prefs.isCompat(page) && YT_HOST.test(host) && YT_AD.test(details.url)) {
     if (tab) bump(tab);
     return cb({ cancel: true });
   }
-  if (liteAds()) {
-    if (!hostSet || prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
+  if (liteAds() && hostSet) {
+    if (prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
     // A site's own hosts stay reachable when it is itself on the list (you opened it on purpose).
     if (!hostBlocked(host) || hostBlocked(page)) return cb({});
     if (tab) bump(tab);
@@ -164,7 +188,7 @@ function onBeforeRequest(details, cb) {
   if (!blocker) return loading ? loading.then(() => onBeforeRequest(details, cb)) : cb({});
   const reply = answered(cb);
   try {
-    blocker.onBeforeRequest(details, r => {
+    blocker.onBeforeRequest({ id: details.id, url: details.url, resourceType: details.resourceType, webContentsId: details.webContentsId, referrer: from }, r => {
       if (r && (r.cancel || r.redirectURL)) {
         if (tab) bump(tab);
         if (!tab?.private) deps.meter.blocked(host);
@@ -172,6 +196,14 @@ function onBeforeRequest(details, cb) {
       reply(r);
     });
   } catch { reply({}); }
+}
+
+/** A pop-up or new tab whose address the ad lists block. Ghostery does not know $popup-only rules, so this uses the general ones. */
+function popupBlocked(url, opener) {
+  const h = hostOf(opener);
+  if (fast() || !/^https?:/i.test(url) || !/^https?:/i.test(opener) || prefs.isTrusted(h) || prefs.isCompat(h)) return false;
+  if (liteAds() && hostSet) return hostBlocked(hostOf(url)) && !hostBlocked(h);
+  return !!blocker && blocker.match(Request.fromRawDetails({ url, sourceUrl: opener, type: "subFrame" })).match;
 }
 
 /** A page that is really a PDF (no .pdf in the address, e.g. a school portal download link) opens in the bundled viewer, not Chromium's slow one. */
@@ -244,6 +276,15 @@ function init(d) {
     ses.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, onBeforeSendHeaders);
     ses.webRequest.onCompleted({ urls: ["<all_urls>"] }, onCompleted);
   }
+  // YouTube players embedded in other sites: preloads run only in the top frame, so this one script is put in those frames directly.
+  const yt = fs.readFileSync(path.join(__dirname, "..", "preload", "youtube.js"), "utf8");
+  const ytPage = "(" + yt.slice(yt.indexOf("function inPage()")) + ")()";
+  const free = h => prefs.isTrusted(h) || prefs.isCompat(h);
+  app.on("web-contents-created", (_, wc) => wc.on("did-frame-navigate", (_e, url, _code, _text, isMain, pid, rid) => {
+    const h = isMain ? "" : hostOf(url);
+    if (!YT_HOST.test(h) || free(h) || free(deps.tabs.byContents(wc)?.host || hostOf(wc.getURL()))) return;
+    try { webFrameMain.fromId(pid, rid)?.executeJavaScript(ytPage).catch(() => {}); } catch { /* frame gone */ }
+  }));
   // Sites on the allow lists get no injected hiding rules or scriptlets either (Gemini and other web apps break on them).
   ipcMain.handle("@ghostery/adblocker/inject-cosmetic-filters", (e, url, ...a) => {
     if (fast()) return undefined;
@@ -261,6 +302,7 @@ function init(d) {
     e.preventDefault();
     const [user, ...pass] = Buffer.from(relay.proxyAuth.replace(/^Basic\s+/i, ""), "base64").toString().split(":");
     // "+ads-<strength>" after the user name asks the server to refuse ad and tracker domains.
+    plainLogin = !serverAds();
     cb(serverAds() ? user + "+ads-" + level() : user, pass.join(":"));
   });
   prefs.events.on("change", key => {
@@ -282,18 +324,18 @@ function init(d) {
 // The cached list always works at once. When it is over a day old, a fresh one replaces it after its download; a failed download keeps the cached one.
 function loadBlocker() {
   const lv = level(), file = path.join(app.getPath("userData"), lv === "standard" ? "ghostery.bin" : "ghostery-" + lv + ".bin");
-  const build = lv === "light" ? ElectronBlocker.fromPrebuiltAdsOnly : lv === "strict" ? ElectronBlocker.fromPrebuiltFull : ElectronBlocker.fromPrebuiltAdsAndTracking;
+  const lists = [...new Set([...(lv === "light" ? adsLists : lv === "strict" ? fullLists : adsAndTrackingLists), ...EXTRA])];
   const stale = () => { try { return Date.now() - fs.statSync(file).mtimeMs > DAY; } catch { return true; } };
-  const make = fresh => build.call(ElectronBlocker, fetch, {
+  const make = fresh => ElectronBlocker.fromLists(fetchList, lists, {}, {
     path: file,
     read: fresh ? () => Promise.reject(new Error("stale")) : fs.promises.readFile,
     write: fs.promises.writeFile,
   });
-  const apply = b => { if (level() === lv && !liteAds()) blocker = b; };
+  const apply = b => { if (level() === lv && !(liteAds() && hostSet)) blocker = b; };
   const first = make(false).then(apply);
   first.then(() => stale() && make(true).then(apply)).catch(e => console.error("ghostery load failed:", e.message));
   const wait = Promise.race([first.catch(() => {}), new Promise(r => setTimeout(r, LOAD_WAIT))]).then(() => { if (loading === wait) loading = null; });
   loading = wait;
 }
 
-module.exports = { init, VERSION, applyProxy, get loaded() { return !!blocker || !!hostSet; } };
+module.exports = { init, VERSION, applyProxy, popupBlocked, get loaded() { return !!blocker || !!hostSet; } };

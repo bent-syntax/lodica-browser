@@ -1,3 +1,17 @@
+## 1.22.28
+
+- The arrow next to the search bar closes the bar and returns to the page you were on, instead of going back a page.
+- Stronger ad blocking: cookie notice lists stay on, Dutch and French lists are added, and pop-up ads are closed.
+- Switching Protection off for a site now also stops the ad blocker there.
+- Sign-in pages no longer load twice, and phones with more memory keep more tabs open. A tab that plays sound is not closed in the background.
+- Emailed sign-in codes are filled only on the site that sent them.
+- A page can open another app only shortly after you tap or open something.
+- Pages load faster: less work per request and while a page changes.
+- Private tabs leave less behind and are kept away from the AI assistant.
+- Saved logins with the same address but another port are kept apart.
+- Live sharing says that the other side sees your page too.
+- New browser engine and ad blocker versions.
+
 ## 1.22.27
 
 - Saved logins always belong to the site that sent them; a page can no longer name another site.

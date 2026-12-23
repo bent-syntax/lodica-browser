@@ -445,4 +445,10 @@ function createDefaultProps() {
             break;
         }
     }
+
+    // Lodica: the app's per-site Protection switch, passed on by the built-in helper.
+    browser.runtime.onMessageExternal.addListener((m, sender) => {
+        if ( sender.id !== 'helper@lodica.example.com' || m?.what !== 'trust' ) { return; }
+        if ( /^https?:/.test(m.url) ) { µb.toggleTrustedStatus(m.url, '', m.on !== true); }
+    });
 })();

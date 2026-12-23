@@ -9,15 +9,15 @@ plugins {
 android {
     namespace = "be.syntaxya.lodica"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "be.syntaxya.lodica"
         minSdk = 26
         targetSdk = 36
-        versionCode = 327
-        versionName = "1.22.27"
+        versionCode = 328
+        versionName = "1.22.28"
         ndk { abiFilters += "arm64-v8a" }
 
         // Shared secret for the Lodica VPS relay (proxy, mail, tabs). Lives in the gitignored keystore/

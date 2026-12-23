@@ -144,7 +144,12 @@ function wire(t, wc) {
     return { action: "deny" };
   };
   const adopt = (src, owner) => {
-    src.setWindowOpenHandler(handleOpen);
+    src.setWindowOpenHandler(d => {
+      if (!require("./net").popupBlocked(d.url, src.getURL())) return handleOpen(d);
+      // A tapped link lands here too, so there is always a way to open it.
+      deps.ui.toast("Pop-up blocked: " + hostOf(d.url), "Open").then(ok => { if (ok) handleOpen({ ...d, disposition: "foreground-tab" }); });
+      return { action: "deny" };
+    });
     src.on("did-create-window", win => {
       win.setMenuBarVisibility(false);
       popupWins.add(win);

@@ -325,7 +325,9 @@ async function fetchOwnIcon(host) {
 function connect() {
   const port = browser.runtime.connectNative("lodica");
   port.onMessage.addListener((msg) => {
-    if (msg && msg.type === "page" && msg.page) {
+    if (msg && msg.type === "trust") {
+      browser.runtime.sendMessage("uBlock0@raymondhill.net", { what: "trust", url: String(msg.url), on: !!msg.on }).catch(() => {});
+    } else if (msg && msg.type === "page" && msg.page) {
       // Small page-only message: the full config can be dropped on some devices.
       gotConfig = true;
       browser.storage.local.set({ page: Object.assign({}, msg.page, { lite: cfg.lite }) });

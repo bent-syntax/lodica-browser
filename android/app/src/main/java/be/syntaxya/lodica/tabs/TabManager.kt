@@ -187,10 +187,10 @@ object TabManager {
     }
 
 
-    fun close(tab: Tab) {
+    fun close(tab: Tab, remember: Boolean = true) {
         val idx = tabs.indexOf(tab)
         if (idx < 0) return
-        if (!tab.private) {
+        if (remember && !tab.private) {
             closed.addFirst(tab.record())
             while (closed.size > MAX_CLOSED) closed.removeLast()
             canUndo = true
@@ -301,6 +301,13 @@ object TabManager {
         ensureSession(t).loadUri(url)
     }
 
+    /** Tells the ad blocker too, then loads the page again. uBlock saves its list to disk, so private tabs are left out. */
+    private fun trustReload(tab: Tab) {
+        if (tab.private) { tab.session?.reload(); return }
+        Helper.adblock(tab.url, !tab.trusted)
+        main.postDelayed({ tab.session?.reload() }, 300)
+    }
+
     /**
      * Turns tracking and fingerprinting protection off (or back on) for the tab's site, then reloads.
      * For sites whose anti-fraud checks reject hardened browsers. Returns false before the page reported in.
@@ -311,7 +318,7 @@ object TabManager {
         val sc = runtime.storageController
         if (p.privateMode) sc.setPrivateBrowsingPermanentPermission(p, v) else sc.setPermission(p, v)
         tab.trusted = v == ContentPermission.VALUE_ALLOW
-        tab.session?.reload()
+        trustReload(tab)
         return true
     }
 
@@ -329,7 +336,7 @@ object TabManager {
             tab.trusted = on
         }
         tab.session?.settings?.userAgentOverride = agentFor(tab)
-        tab.session?.reload()
+        trustReload(tab)
     }
 
     /** The user-agent override for a tab: desktop mode and compatibility mode keep Gecko's own string. */
@@ -418,6 +425,16 @@ object TabManager {
         s.promptDelegate = Prompts
         s.permissionDelegate = Prompts
         Helper.attach(tab, s)
+        // uBlock closes pop-up ads with tabs.remove(). Only tabs that a page opened may be closed that way.
+        Engine.ublock?.let { u ->
+            s.webExtensionController.setTabDelegate(u, object : org.mozilla.geckoview.WebExtension.SessionTabDelegate {
+                override fun onCloseTab(source: org.mozilla.geckoview.WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
+                    if (!tab.spawned) return GeckoResult.deny()
+                    main.post { close(tab, remember = false) }
+                    return GeckoResult.allow()
+                }
+            })
+        }
     }
 
     private fun recover(tab: Tab, crashed: Boolean) {

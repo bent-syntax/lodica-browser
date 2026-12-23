@@ -14,6 +14,7 @@ if (/(^|\.)(youtube\.com|youtube-nocookie\.com)$/.test(location.hostname) && /^h
 }
 
 // Runs in the page, not here: it only uses what the page has.
+// Keep it the last thing in this file: net.js cuts it out from here for players embedded in other sites.
 function inPage() {
   if (window.__lodicaYtAds) return;
   window.__lodicaYtAds = true;

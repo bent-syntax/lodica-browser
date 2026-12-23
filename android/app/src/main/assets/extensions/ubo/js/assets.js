@@ -615,6 +615,10 @@ function updateAssetSourceRegistry(json, silent = false) {
     let newDict;
     try {
         newDict = JSON.parse(json);
+        // Lodica: lists that are on by default here. undefined (not delete) also clears the stored flag in registerAssetSource().
+        for ( const k of [ 'fanboy-cookiemonster', 'ublock-cookies-easylist', 'adguard-cookies', 'ublock-cookies-adguard', 'NLD-0', 'FRA-0' ] ) {
+            if ( newDict[k] ) { newDict[k].off = undefined; }
+        }
         newDict['assets.json'].defaultListset =
             Array.from(Object.entries(newDict))
                 .filter(a => a[1].content === 'filters' && a[1].off === undefined)

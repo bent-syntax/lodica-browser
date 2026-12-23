@@ -76,6 +76,9 @@ object Helper {
             }, { t -> Log.w(TAG, "helper failed to load", t) })
     }
 
+    /** Ad blocking on or off for the page's site, in uBlock. */
+    fun adblock(url: String, on: Boolean) { background?.postMessage(JSONObject().put("type", "trust").put("url", url).put("on", on)) }
+
     /** Send the current routing config to the background script. Safe before it connects. */
     fun push(target: WebExtension.Port? = null) {
         val p = target ?: background ?: run { Log.w(TAG, "push skipped, helper not connected yet"); return }
