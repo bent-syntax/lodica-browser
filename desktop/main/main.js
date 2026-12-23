@@ -662,7 +662,7 @@ app.whenReady().then(async () => {
   // tabs keep their own zoom) so the whole player fits.
   const spotFit = () => { try { spotifyView.webContents.insertCSS("html{zoom:" + (SPOT_W / 850).toFixed(3) + "}").catch(() => {}); } catch { /* gone */ } };
   spotifyView.webContents.on("did-finish-load", spotFit);
-  watchMedia(spotifyView.webContents);
+  watchMedia({}, spotifyView.webContents);
   spotifyView.webContents.setUserAgent(m.prefs.userAgentValue());
   m.ui.initLyrics(lyricsView);
   M = m;
