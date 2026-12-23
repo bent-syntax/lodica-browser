@@ -425,16 +425,6 @@ object TabManager {
         s.promptDelegate = Prompts
         s.permissionDelegate = Prompts
         Helper.attach(tab, s)
-        // uBlock closes pop-up ads with tabs.remove(). Only tabs that a page opened may be closed that way.
-        Engine.ublock?.let { u ->
-            s.webExtensionController.setTabDelegate(u, object : org.mozilla.geckoview.WebExtension.SessionTabDelegate {
-                override fun onCloseTab(source: org.mozilla.geckoview.WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
-                    if (!tab.spawned) return GeckoResult.deny()
-                    main.post { close(tab, remember = false) }
-                    return GeckoResult.allow()
-                }
-            })
-        }
     }
 
     private fun recover(tab: Tab, crashed: Boolean) {
@@ -520,6 +510,8 @@ object TabManager {
                 // Set the user agent before a top-level load reaches a compat site (Google sign-in), not after.
                 if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) {
                     if (!request.isRedirect) tab.navStart = request.uri
+                    // Pop-up ads often start on a harmless address and move on by themselves.
+                    if (tab.spawned && System.currentTimeMillis() - tab.bornAt < 10_000 && (request.isRedirect || !request.hasUserGesture)) closeIfAd(tab, request.uri)
                     val host = Uri.parse(request.uri).host.orEmpty().removePrefix("www.")
                     val ua = if (tab.desktop || Prefs.isCompat(host)) null else Prefs.userAgent.value
                     if (session.settings.userAgentOverride != ua) session.settings.userAgentOverride = ua
@@ -571,7 +563,18 @@ object TabManager {
             tabs.add(at, child)
             live.add(child)
             main.post { if (child in tabs) { select(child); evict() } }
+            closeIfAd(child, uri)
             return GeckoResult.fromValue(s)
+        }
+    }
+
+    /** GeckoView never tells uBlock which page opened a tab, so its pop-up rules are asked for here. */
+    private fun closeIfAd(tab: Tab, url: String) {
+        if (Engine.ublock == null) return
+        Helper.askPopup(url, tab.opener?.url ?: return) {
+            if (tab !in tabs) return@askPopup
+            close(tab, remember = false)
+            android.widget.Toast.makeText(app, "Pop-up ad closed", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

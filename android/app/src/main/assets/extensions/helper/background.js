@@ -327,6 +327,9 @@ function connect() {
   port.onMessage.addListener((msg) => {
     if (msg && msg.type === "trust") {
       browser.runtime.sendMessage("uBlock0@raymondhill.net", { what: "trust", url: String(msg.url), on: !!msg.on }).catch(() => {});
+    } else if (msg && msg.type === "popup") {
+      browser.runtime.sendMessage("uBlock0@raymondhill.net", { what: "popup", url: String(msg.url), opener: String(msg.opener) })
+        .catch(() => false).then((ad) => port.postMessage({ type: "popup", id: msg.id, ad: ad === true }));
     } else if (msg && msg.type === "page" && msg.page) {
       // Small page-only message: the full config can be dropped on some devices.
       gotConfig = true;

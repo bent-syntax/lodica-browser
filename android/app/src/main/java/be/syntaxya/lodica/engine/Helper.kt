@@ -76,6 +76,16 @@ object Helper {
             }, { t -> Log.w(TAG, "helper failed to load", t) })
     }
 
+    private val popupAsks = HashMap<Int, () -> Unit>()
+    private var popupSeq = 0
+
+    /** Main thread. Runs [ad] when uBlock's rules call [url], opened by the page [opener], a pop-up ad. */
+    fun askPopup(url: String, opener: String, ad: () -> Unit) {
+        val p = background ?: return
+        popupAsks[++popupSeq] = ad
+        p.postMessage(JSONObject().put("type", "popup").put("id", popupSeq).put("url", url).put("opener", opener))
+    }
+
     /** Ad blocking on or off for the page's site, in uBlock. */
     fun adblock(url: String, on: Boolean) { background?.postMessage(JSONObject().put("type", "trust").put("url", url).put("on", on)) }
 
@@ -391,6 +401,7 @@ object Helper {
                     val m = message as? JSONObject ?: return
                     when (m.optString("type")) {
                         "config?" -> push(port)
+                        "popup" -> popupAsks.remove(m.optInt("id"))?.let { if (m.optBoolean("ad")) it() }
                         "saved" -> Meter.saved(m.optString("host"), m.optInt("count"))
                         // Search page suggestions and top sites, from local history.
                         "suggest", "top" -> {

@@ -446,9 +446,16 @@ function createDefaultProps() {
         }
     }
 
-    // Lodica: the app's per-site Protection switch, passed on by the built-in helper.
+    // Lodica: messages from the app, passed on by the built-in helper.
+    // trust: the per-site Protection switch. popup: is this new tab an ad? GeckoView never fires onCreatedNavigationTarget, so tab.js cannot tell.
     browser.runtime.onMessageExternal.addListener((m, sender) => {
-        if ( sender.id !== 'helper@lodica.example.com' || m?.what !== 'trust' ) { return; }
-        if ( /^https?:/.test(m.url) ) { µb.toggleTrustedStatus(m.url, '', m.on !== true); }
+        if ( sender.id !== 'helper@lodica.example.com' || /^https?:/.test(m?.url) === false ) { return; }
+        if ( m.what === 'trust' ) { µb.toggleTrustedStatus(m.url, '', m.on !== true); }
+        if ( m.what !== 'popup' ) { return; }
+        // As in tab.js: a link the user tapped is never a pop-up ad.
+        if ( µb.isTrustedSite(m.opener) || µb.isTrustedSite(m.url) || m.url === µb.maybeGoodPopup.url ) { return Promise.resolve(false); }
+        const fctxt = µb.filteringContext.duplicate();
+        fctxt.setTabURL(m.opener).setDocOriginFromURL(m.opener).setURL(m.url).setType('popup');
+        return Promise.resolve(µb.staticNetFilteringEngine.matchRequest(fctxt, 0b0001) === 1);
     });
 })();
