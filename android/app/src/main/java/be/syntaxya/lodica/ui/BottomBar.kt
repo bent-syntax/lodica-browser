@@ -233,7 +233,7 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
                     ?: tab.host.ifBlank { tab.url }
             }
             // The end of a long host is the part that says whose site it is, so that end always stays visible.
-            val long = !home && !locked && label == tab?.host && label.length > 24
+            val long = !home && !locked && label == tab?.host && label.length > 16
             val path = if (home || locked || long || tab == null || tab.host.isBlank() || label != tab.host) ""
                 else tab.url.substringAfter("://").substringAfter(tab.host, "").substringBefore('?').substringBefore('#').trimEnd('/')
             Text(
@@ -242,7 +242,7 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
                     if (path.length > 1) withStyle(androidx.compose.ui.text.SpanStyle(color = Muted)) { append(path) }
                 },
                 color = if (home || locked) Muted else Mist,
-                fontSize = 15.sp, maxLines = 1, overflow = if (long) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
+                fontSize = 15.sp, maxLines = 1, overflow = if (long || label == tab?.host && path.length <= 1) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             val routed = !home && !locked && Relay.routed(tab!!.url)
