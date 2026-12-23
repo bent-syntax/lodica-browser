@@ -31,13 +31,13 @@ data class ContextMenuRequest(val tab: Tab, val element: ContextElement)
 
 /**
  * Owns every tab and GeckoSession. Lives in the process (not the activity) so pages survive
- * rotation and activity recreation. At most [MAX_LIVE] sessions stay open; older background
+ * rotation and activity recreation. At most [maxLive] sessions stay open; older background
  * tabs keep only their serialized state and reopen on demand.
  */
 object TabManager {
     const val HOME = "about:blank"
-    private const val MAX_LIVE = 3
-    private const val IDLE_UNLOAD_MS = 5 * 60_000L
+    private var maxLive = 3
+    private var idleMs = 5 * 60_000L
     private const val MAX_CLOSED = 25
     private const val MAX_ARCHIVED = 200
     private const val DAY_MS = 86_400_000L
@@ -71,10 +71,16 @@ object TabManager {
     private val closed = ArrayDeque<TabRecord>()
 
     private val runtime: GeckoRuntime get() = Engine.runtime(app)
+    val ready get() = ::app.isInitialized
 
     fun init(ctx: Context) {
         if (::app.isInitialized) return
         app = ctx.applicationContext
+        // Phones with more memory keep more pages open, so going back to a tab does not load it again.
+        // totalMem is always below the size on the box: over 6 GiB means an 8 GB phone.
+        val mem = android.app.ActivityManager.MemoryInfo()
+        (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mem)
+        if (mem.totalMem > (6L shl 30)) { maxLive = 6; idleMs = 20 * 60_000L } else if (mem.totalMem > (4L shl 30)) { maxLive = 4; idleMs = 10 * 60_000L }
         TabStore.init(app)
         Thumbs.init(app)
         val snap = TabStore.load()
@@ -111,6 +117,7 @@ object TabManager {
         val tab = Tab(private = private, url = url, desktop = if (parent != null && !parent.autoDesktop) parent.desktop else Prefs.desktopDefault)
         // "Open in new tab" from a page: Back on its first page closes it and returns to that page, like a target=_blank link.
         tab.opener = parent
+        tab.gestureAt = System.currentTimeMillis()
         // A tab opened from a link or redirect goes directly right of its opener, not at the far end.
         val openerAt = parent?.let { tabs.indexOf(it) }?.takeIf { it >= 0 }
         val at = if (openerAt != null) openerAt + 1 else tabs.size
@@ -158,7 +165,7 @@ object TabManager {
         val it = live.iterator()
         while (it.hasNext()) {
             val t = it.next()
-            if (t === current || t.state == null || now - t.lastUsed < IDLE_UNLOAD_MS) continue
+            if (t === current || t.state == null || (t.session != null && t.session === be.syntaxya.lodica.engine.Playback.playingSession) || now - t.lastUsed < idleMs) continue
             it.remove()
             t.session?.close()
             t.session = null
@@ -290,6 +297,7 @@ object TabManager {
         val t = tab ?: open(url)
         t.url = url
         t.crashed = false
+        t.gestureAt = System.currentTimeMillis()
         ensureSession(t).loadUri(url)
     }
 
@@ -313,7 +321,7 @@ object TabManager {
      */
     fun setCompat(tab: Tab, on: Boolean) {
         val host = tab.host.removePrefix("www.").ifBlank { return }
-        Prefs.setCompat(host, on)
+        Prefs.setCompat(host, on, tab.private)
         tab.trackPerm?.let { p ->
             val v = if (on) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY
             val sc = runtime.storageController
@@ -362,6 +370,7 @@ object TabManager {
         tab.session?.let { return it }
         val s = newSession(tab)
         tab.session = s
+        tab.awaiting = true
         s.open(runtime)
         val restored = tab.state?.let { runCatching { GeckoSession.SessionState.fromString(it) }.getOrNull() }
         if (restored != null) s.restoreState(restored) else s.loadUri(tab.url)
@@ -372,9 +381,9 @@ object TabManager {
 
     private fun evict() {
         val it = live.iterator()
-        while (live.size > MAX_LIVE && it.hasNext()) {
+        while (live.size > maxLive && it.hasNext()) {
             val t = it.next()
-            if (t === current) continue
+            if (t === current || (t.session != null && t.session === be.syntaxya.lodica.engine.Playback.playingSession)) continue
             it.remove()
             t.session?.close()
             t.session = null
@@ -390,7 +399,7 @@ object TabManager {
     private fun newSession(tab: Tab): GeckoSession {
         val settings = GeckoSessionSettings.Builder()
             .usePrivateMode(tab.private)
-            .useTrackingProtection(true)
+            .useTrackingProtection(!isLoginUrl(tab.url))
             .suspendMediaWhenInactive(false)
             .userAgentMode(if (tab.desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
             .viewportMode(if (tab.desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
@@ -435,9 +444,10 @@ object TabManager {
             hasUserGesture: Boolean,
         ) {
             url ?: return
-            // A restore briefly reports about:blank; don't let it clobber the saved URL.
-            // A tap on a link to about:blank (the search page logo) has a user gesture and must go home.
-            if (url == "about:blank" && tab.url != "about:blank" && !hasUserGesture) return
+            // A new or restored page briefly reports about:blank; don't let it clobber the URL it is going to.
+            // Later on about:blank is real: another page can put it there and write in it, so the old address must not stay on show.
+            if (url == "about:blank" && tab.url != "about:blank" && tab.awaiting && !hasUserGesture) return
+            tab.awaiting = false
             if (url.substringBefore('#') != tab.url.substringBefore('#')) { tab.manifest = null; tab.icons = emptyList() }
             val from = tab.navStart?.let { Uri.parse(it).host.orEmpty().removePrefix("www.") }.orEmpty()
             val to = Uri.parse(url).host.orEmpty().removePrefix("www.")
@@ -488,6 +498,7 @@ object TabManager {
 
         override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
             val scheme = request.uri.substringBefore(':', "").lowercase()
+            if (request.hasUserGesture) tab.gestureAt = System.currentTimeMillis()
             if (scheme in WEB_SCHEMES) {
                 // Set the user agent before a top-level load reaches a compat site (Google sign-in), not after.
                 if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) {
@@ -495,6 +506,9 @@ object TabManager {
                     val host = Uri.parse(request.uri).host.orEmpty().removePrefix("www.")
                     val ua = if (tab.desktop || Prefs.isCompat(host)) null else Prefs.userAgent.value
                     if (session.settings.userAgentOverride != ua) session.settings.userAgentOverride = ua
+                    // Same for tracking protection, so onLocationChange does not have to load a sign-in page twice.
+                    val tp = !isLoginUrl(request.uri)
+                    if (session.settings.useTrackingProtection != tp) session.settings.useTrackingProtection = tp
                     // Minecraft Classic refuses to start without a keyboard: give it the desktop page and input model.
                     val mc = host == "minecraft.net" || host.endsWith(".minecraft.net")
                     if (tab.autoDesktop && !mc) {
@@ -514,7 +528,8 @@ object TabManager {
                 }
                 return null
             }
-            launchExternal(session, request.uri)
+            // Sign-in and payment pages open their app after a redirect or two, so a recent tap counts; a page left alone opens nothing.
+            if (tab === current && System.currentTimeMillis() - tab.gestureAt < 10_000) launchExternal(session, request.uri)
             return GeckoResult.deny()
         }
 
@@ -527,6 +542,8 @@ object TabManager {
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
             val child = Tab(private = tab.private, url = uri, desktop = tab.desktop && !tab.autoDesktop)
             child.spawned = true
+            child.awaiting = true
+            child.gestureAt = tab.gestureAt
             child.opener = tab
             val s = newSession(child)
             child.session = s
@@ -570,6 +587,9 @@ object TabManager {
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             tab.loading = false
             tab.progress = 100
+            // A cancelled load or a download must not leave protection off on a normal page.
+            val tp = !isLoginUrl(tab.url)
+            if (session.settings.useTrackingProtection != tp) session.settings.useTrackingProtection = tp
             // A desktop layout can open scrolled off to the right: bring the left edge back into view.
             if (tab.desktop) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 val g = be.syntaxya.lodica.ui.Ui.gecko

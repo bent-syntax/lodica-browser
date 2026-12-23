@@ -294,6 +294,7 @@ async function groupSet(req, res, ip, h) {
   const room = cleanRoom(b.room), name = cleanName(b.name);
   if (!room.startsWith('grp:') || !name) return h.sendText(req, res, 400, 'bad room or name');
   if (!verified(name, b.id)) return h.sendJson(req, res, 403, { error: 'unknown device' });
+  if (typeof b.password === 'string' && b.password !== '' && (b.password.length < 4 || b.password.length > 100)) return h.sendJson(req, res, 400, { error: 'the password needs 4 to 100 characters' });
   let g = groups.get(room);
   if (!g) {
     if (log.some((m) => m.room === room)) return h.sendJson(req, res, 409, { error: 'group name already in use' });
@@ -302,8 +303,7 @@ async function groupSet(req, res, ip, h) {
   } else if (nkey(g.owner) !== nkey(name)) return h.sendJson(req, res, 403, { error: 'only the owner can change this group' });
   if (typeof b.password === 'string') {
     if (b.password === '') { g.salt = ''; g.hash = ''; }
-    else if (b.password.length >= 4 && b.password.length <= 100) { g.salt = crypto.randomBytes(16).toString('hex'); g.hash = hashPw(b.password, g.salt); }
-    else return h.sendJson(req, res, 400, { error: 'the password needs 4 to 100 characters' });
+    else { g.salt = crypto.randomBytes(16).toString('hex'); g.hash = hashPw(b.password, g.salt); }
   }
   if (typeof b.inviteOnly === 'boolean') g.inviteOnly = b.inviteOnly;
   for (const n of Array.isArray(b.invite) ? b.invite.slice(0, 50) : []) { const k = nkey(cleanName(n)); if (k) g.invited.add(k); }
@@ -352,21 +352,24 @@ async function groupLeave(req, res, ip, h) {
 
 const claims = new Map(); // lowercase name -> { id, at }: which device owns a chat name
 
+/** Names in a protected group stay with their device: whoever holds the name gets into the group, so it never becomes free for others. */
+const inGroup = (key) => { for (const g of groups.values()) if (nkey(g.owner) === key || g.members.has(key)) return true; return false; };
+
 /** GET /api/chat/claim?name=&id=: reserves a chat name for one device id. 409 when another device holds it. */
 function claim(req, res, url, h) {
   const name = (url.searchParams.get('name') || '').replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, NAME_MAX);
   const id = (url.searchParams.get('id') || '').slice(0, 64);
   if (!name || !/^[\w-]{8,64}$/.test(id)) return h.sendText(req, res, 400, 'bad name or id');
   const now = Date.now();
-  for (const [k, c] of claims) if (now - c.at > SEEN_TTL) claims.delete(k);
+  for (const [k, c] of claims) if (now - c.at > SEEN_TTL && !inGroup(k)) claims.delete(k);
   const key = name.replace(/\s+/g, '_').toLowerCase();
   const held = claims.get(key);
   if (held && held.id !== id) return h.sendJson(req, res, 409, { ok: false, error: 'name taken' });
   // One name per device: the old name leaves the claims and the user list, so renamed devices do not linger as ghosts.
-  for (const [k, c] of claims) if (c.id === id && k !== key) { claims.delete(k); if (c.name) forget(c.name); }
+  for (const [k, c] of claims) if (c.id === id && k !== key) { if (!inGroup(k)) claims.delete(k); if (c.name) forget(c.name); }
   claims.set(key, { id, at: now, name });
   dirty();
-  if (claims.size > 2000) claims.delete(claims.keys().next().value);
+  if (claims.size > 2000) for (const k of claims.keys()) if (k !== key && !inGroup(k)) { claims.delete(k); break; }
   touch(name);
   h.sendJson(req, res, 200, { ok: true, name });
 }

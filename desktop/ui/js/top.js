@@ -103,7 +103,8 @@ function settle(before, curBefore) {
   }
 }
 function render(tabs) {
-  const sig = JSON.stringify(tabs);
+  // Only what a row shows, plus the strip's own size: progress and blocked counts change many times during a load.
+  const sig = JSON.stringify([innerWidth, vert, folded, ...tabs.map(t => [t.id, t.current, t.private, t.locked, t.split, t.title, t.url, t.home, t.icon])]);
   if (sig === lastSig) return;
   lastSig = sig;
   const keep = box.scrollLeft;

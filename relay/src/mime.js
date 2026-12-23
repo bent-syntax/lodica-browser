@@ -42,7 +42,7 @@ function decodeWords(str) {
   if (!str) return '';
   // Raw 8-bit header bytes (SMTPUTF8 or sloppy senders): decode as UTF-8, fall back to latin1.
   const raw = /[\x80-\xff]/.test(str) ? decodeBytes(bytes(str), 'utf-8') : str;
-  const re = /=\?([^?\s]+?)(?:\*[^?\s]*)?\?([BbQq])\?([^?\s]*)\?=/g;
+  const re = /=\?([^?\s*]{1,60})(?:\*[^?\s]{0,60})?\?([BbQq])\?([^?\s]*)\?=/g;
   const out = [];
   let last = 0, m, pending = null; // pending = {cs, data}
   const flush = () => { if (pending) { out.push(decodeBytes(bytes(pending.data), pending.cs)); pending = null; } };
@@ -191,14 +191,24 @@ function decodeEntities(s) {
   });
 }
 
+/**
+ * Replaces only up to the last [end] in the text. Past it no match is possible, and trying anyway from every "<" of a hostile mail takes
+ * minutes and holds up the whole server.
+ */
+function upTo(s, end, re, by) {
+  let at = 0;
+  for (const m of s.matchAll(end)) at = m.index + m[0].length;
+  return s.slice(0, at).replace(re, by) + s.slice(at);
+}
+
 function htmlToText(html) {
-  return decodeEntities(html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|head|title)\b[\s\S]*?<\/\1\s*>/gi, '')
+  let s = upTo(html, /-->/g, /<!--[\s\S]*?-->/g, '');
+  for (const t of ['script', 'style', 'title', 'head']) s = upTo(s, new RegExp(`</${t}\\s*>`, 'gi'), new RegExp(`<${t}\\b[\\s\\S]*?</${t}\\s*>`, 'gi'), '');
+  s = s
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6]|table|blockquote)\s*>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '• ')
-    .replace(/<[^>]+>/g, ''))
+    .replace(/<\/(p|div|tr|li|h[1-6]|table|blockquote)\s*>/gi, '\n');
+  s = upTo(s, />/g, /<li\b[^>]*>/gi, '• ');
+  return decodeEntities(upTo(s, />/g, /<[^>]+>/g, ''))
     .replace(/[ \t ]+/g, ' ')
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -210,12 +220,13 @@ function extractLinks(text, html) {
   const add = (u) => {
     u = u.trim();
     // Trim trailing punctuation; a ")" only when unbalanced (e.g. "(see https://x.y/a)").
-    for (;;) {
-      const c = u[u.length - 1];
-      if ('.,;:!?\'"]}>'.includes(c)) { u = u.slice(0, -1); continue; }
-      if (c === ')' && (u.split('(').length < u.split(')').length)) { u = u.slice(0, -1); continue; }
-      break;
+    let end = u.length, extra = u.split(')').length - u.split('(').length;
+    for (; end > 0; end--) {
+      const c = u[end - 1];
+      if (c === ')' && extra > 0) extra--;
+      else if (!'.,;:!?\'"]}>'.includes(c)) break;
     }
+    u = u.slice(0, end);
     if (!/^https?:\/\/[^\s/?#]+/i.test(u) || u.length > 4096) return;
     if (!seen.has(u)) { seen.add(u); out.push(u); }
   };

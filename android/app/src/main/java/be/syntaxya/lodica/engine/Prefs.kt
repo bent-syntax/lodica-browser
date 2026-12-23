@@ -637,13 +637,17 @@ object Prefs {
      */
     private val ALWAYS_COMPAT = setOf("accounts.google.com", "accounts.youtube.com", "myaccount.google.com", "gds.google.com", "gemini.google.com")
     fun isForcedCompat(host: String): Boolean = host.removePrefix("www.").let { it in ALWAYS_COMPAT || Regex("accounts\\.google\\.[a-z.]+").matches(it) || Regex("(.*\\.)?(godaddy\\.com|secureserver\\.net)").matches(it) }
+    /** Sites met in private tabs; kept in memory only. */
+    private val privateCompat = HashSet<String>()
     fun isCompat(host: String): Boolean {
         val h = host.removePrefix("www.")
-        return h.isNotBlank() && (isForcedCompat(h) || compat.any { h == it || h.endsWith(".$it") })
+        return h.isNotBlank() && (isForcedCompat(h) || (compat + privateCompat).any { h == it || h.endsWith(".$it") })
     }
-    fun setCompat(host: String, on: Boolean) {
+    fun setCompat(host: String, on: Boolean, private: Boolean = false) {
         val h = host.removePrefix("www.")
         if (h.isBlank()) return
+        if (private && on) { privateCompat += h; return }
+        privateCompat.removeAll { h == it || h.endsWith(".$it") }
         val next = if (on) compat + h else compat.filterNot { h == it || h.endsWith(".$it") }.toSet()
         if (next == compat) return
         compat = next

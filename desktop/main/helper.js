@@ -118,7 +118,15 @@ function code(alias, value) {
   const { tabs } = deps;
   const site = alias.site;
   const same = t => t && !t.private && sameSite(Relay.baseDomain(t.host), site);
-  if (alias.own) { const cur = tabs.current(); if (cur && !cur.private) for (const f of live(cur)) send(f, { type: "code", value }); return; }
+  if (alias.own) {
+    // A code from the user's own mailbox can be for any site, so the open page only gets it when the user says so.
+    const cur = tabs.current(), host = cur && cur.host;
+    if (!cur || cur.private || !host || !live(cur).length) return;
+    deps.ui.toast("Fill the emailed code on " + host + "?", "Fill").then(yes => {
+      if (yes && cur.host === host) for (const f of live(cur)) if (sameSite(Relay.baseDomain(hostOf(f.frame.url)), Relay.baseDomain(host))) send(f, { type: "code", value });
+    });
+    return;
+  }
   let tab = owners.get(alias.address);
   if (!tab || !live(tab).length) tab = null;
   if (!tab && same(tabs.current())) tab = tabs.current();
@@ -246,7 +254,9 @@ async function autoLogin(tab, host) {
     e = list[Number(pick)];
   }
   const full = vault.find("https://" + host).find(x => x.user === e.user) || e; // the entry with its password, read after the unlock
-  for (const f of live(tab)) send(f, { type: "autologin", value: full.user, pass: full.pass, submit: auto });
+  // The page can have changed while the prompt was open, and a login saved for https never goes to a plain http copy of the site.
+  const secure = /^https:/i.test(full.origin);
+  for (const f of live(tab)) if (hostOf(f.frame.url) === host && (!secure || /^https:/i.test(f.frame.url))) send(f, { type: "autologin", value: full.user, pass: full.pass, submit: auto });
 }
 
 let totpAsking = false;
@@ -328,13 +338,13 @@ async function onMessage(tab, frame, m) {
     case "coded": ui.toast("Code filled in"); break;
     case "challenge":
       if (m.host && !prefs.isCompat(m.host)) {
-        prefs.setCompat(m.host, true);
+        prefs.setCompat(m.host, true, tab.private);
         tab.view?.webContents.reload();
         ui.toast("Compatibility mode on for " + m.host);
       }
       break;
     case "login":
-      prefs.addDirect([Relay.baseDomain(m.host), Relay.baseDomain(host)].filter(Boolean));
+      if (!tab.private) prefs.addDirect([Relay.baseDomain(m.host), Relay.baseDomain(host)].filter(Boolean));
       autoLogin(tab, m.host);
       break;
     case "user": if (m.value) users.set(tab, [Relay.baseDomain(m.host), String(m.value)]); break;

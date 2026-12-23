@@ -22,10 +22,10 @@
         ]
       },
       "id": "uBlock0@raymondhill.net",
-      "strict_min_version": "115.0"
+      "strict_min_version": "128.0"
     },
     "gecko_android": {
-      "strict_min_version": "115.0"
+      "strict_min_version": "128.0"
     }
   },
   "commands": {
@@ -117,6 +117,7 @@
     "dns",
     "menus",
     "privacy",
+    "publicSuffix",
     "storage",
     "tabs",
     "unlimitedStorage",
@@ -126,7 +127,7 @@
     "<all_urls>"
   ],
   "short_name": "uBlock\u2080",
-  "version": "1.75.0",
+  "version": "1.78.2",
   "web_accessible_resources": [
     "/web_accessible_resources/*"
   ]

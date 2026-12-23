@@ -34,6 +34,15 @@ function channel(id) {
 }
 const live = (c) => !!c.frame && Date.now() - c.frame.at < EXPIRE_MS;
 
+// Expired pictures and unused channels leave memory.
+const MAX_LIVE = 60;
+setInterval(() => {
+  for (const [k, c] of channels) {
+    if (c.frame && !live(c)) c.frame = null;
+    if (!c.frame && !c.waiters.length && !c.inWaiters.length && !c.queue.length) channels.delete(k);
+  }
+}, 15000).unref();
+
 function wake(c) { const w = c.waiters; c.waiters = []; for (const f of w) f(); }
 function wakeInput(c) { const w = c.inWaiters; c.inWaiters = []; for (const f of w) f(); }
 function sendFrame(req, res, c) {
@@ -48,6 +57,7 @@ async function put(req, res, h) {
   // JPEG files start with FF D8 FF.
   if (!b || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return h.sendText(req, res, 400, 'not a jpeg');
   const c = channel(channelOf(req));
+  if (!live(c) && [...channels.values()].filter(live).length >= MAX_LIVE) return h.sendText(req, res, 503, 'too many shared screens');
   c.frame = { seq: ++c.seq, at: Date.now(), data: b };
   // A new frame starts a new share; a stop left over from the previous one must not shut this one down.
   c.queue = c.queue.filter((e) => e.t !== 'stop');

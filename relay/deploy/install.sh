@@ -217,6 +217,8 @@ User=lodica-relay
 Group=lodica-relay
 ExecStart=/usr/bin/node $DIR/relay/src/main.js
 Environment=NODE_ENV=production
+# Name lookups and file access share these threads: with the default of 4, a few dead name servers hold up everything.
+Environment=UV_THREADPOOL_SIZE=64
 EnvironmentFile=$ETC/relay.env
 EnvironmentFile=-$ETC/github.env
 Restart=always

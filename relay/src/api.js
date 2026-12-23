@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { cfg, tokenOk, limited, noteFail } = require('./config');
 const { parseMessage } = require('./mime');
+const { addressOf } = require('./edge');
 const page = require('./tabs-page');
 const search = require('./search');
 const shop = require('./shop');
@@ -41,13 +42,12 @@ const stats = { requests: 0, authFail: 0, mailListed: 0, mailDeleted: 0, tabPut:
 function clientIp(req) {
   // Behind your own reverse proxy (loopback listener only) the proxy appends the real client
   // address as the last X-Forwarded-For entry. Direct connections are never trusted for it.
-  const ra = req.socket.remoteAddress || '';
   const xff = req.headers['x-forwarded-for'];
-  if ((ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1') && typeof xff === 'string' && xff) {
+  if (cfg.apiLocalPort && req.socket.localPort === cfg.apiLocalPort && typeof xff === 'string' && xff) {
     const parts = xff.split(',');
     return parts[parts.length - 1].trim() || req.socket.remoteAddress;
   }
-  return req.socket.remoteAddress || '?';
+  return addressOf(req.socket);
 }
 
 function send(req, res, status, body, headers = {}) {

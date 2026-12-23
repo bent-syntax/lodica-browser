@@ -232,14 +232,20 @@ object Prompts : PromptDelegate, PermissionDelegate {
         h.pickFiles(mimes, p.type == PromptDelegate.FilePrompt.Type.MULTIPLE, p.capture != PromptDelegate.FilePrompt.Capture.NONE) { uris ->
             if (p.isComplete) return@pickFiles
             // Gecko can't resolve some document-provider content:// URIs ("Unrecognized path"), so hand it cache copies.
-            val local = uris?.mapNotNull { copyToCache(it) }?.toTypedArray()
-            r.complete(
-                when {
-                    local.isNullOrEmpty() -> p.dismiss()
-                    p.type == PromptDelegate.FilePrompt.Type.MULTIPLE -> p.confirm(app, local)
-                    else -> p.confirm(app, local[0])
+            // Copying a video takes seconds, so not on the main thread. Copies of earlier days are done with.
+            Thread {
+                java.io.File(app.cacheDir, "uploads").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.deleteRecursively() }
+                val local = uris?.mapNotNull { copyToCache(it) }?.toTypedArray()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (!p.isComplete) r.complete(
+                        when {
+                            local.isNullOrEmpty() -> p.dismiss()
+                            p.type == PromptDelegate.FilePrompt.Type.MULTIPLE -> p.confirm(app, local)
+                            else -> p.confirm(app, local[0])
+                        }
+                    )
                 }
-            )
+            }.start()
         }
         return r
     }

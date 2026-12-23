@@ -131,8 +131,9 @@ object Vault : Autocomplete.StorageDelegate {
 
     private fun hostOf(origin: String): String = Uri.parse(origin).host ?: origin
 
-    /** Two logins are the same account when site (ignoring www and the scheme) and username match. */
-    private fun accountKey(origin: String, username: String) = hostOf(origin).lowercase().removePrefix("www.") + "\n" + username.lowercase()
+    /** Two logins are the same account when site (with its port, ignoring www and the scheme) and username match. */
+    private fun accountKey(origin: String, username: String) =
+        hostOf(origin).lowercase().removePrefix("www.") + ":" + Uri.parse(origin).port + "\n" + username.lowercase()
 
     /** Removes older duplicates of the same account and keeps the most recently used (the list is ordered newest first). */
     fun dedupe(): GeckoResult<Int> = async(0) { d ->

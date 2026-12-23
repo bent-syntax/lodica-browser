@@ -46,6 +46,7 @@ class WebAppActivity : HostActivity() {
     private var canGoBack = false
     private var fullscreen by mutableStateOf(false)
     private var alwaysFull = false
+    private var gestureAt = System.currentTimeMillis()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -173,12 +174,13 @@ class WebAppActivity : HostActivity() {
             request: GeckoSession.NavigationDelegate.LoadRequest,
         ): GeckoResult<AllowOrDeny> {
             val uri = request.uri
+            if (request.hasUserGesture) gestureAt = System.currentTimeMillis()
             val web = uri.startsWith("https://") || uri.startsWith("http://")
             return when {
                 web && originOf(uri) == origin -> GeckoResult.allow()
                 web -> { openInLodica(uri); GeckoResult.deny() }
                 uri.startsWith("about:") || uri.startsWith("data:") || uri.startsWith("blob:") -> GeckoResult.allow()
-                else -> { launchExternal(uri); GeckoResult.deny() }
+                else -> { if (System.currentTimeMillis() - gestureAt < 10_000) launchExternal(uri); GeckoResult.deny() }
             }
         }
 

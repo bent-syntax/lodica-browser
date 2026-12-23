@@ -269,7 +269,7 @@ const lodicaMain = () => {
         all.sort((a, b) => (b.inView - a.inView) || (a.y - b.y));
         agEls = all.slice(0, 140).map((x) => x.e);
         const els = agEls.map((e, i) => {
-          const t = (e.getAttribute("aria-label") || e.innerText || e.value || e.placeholder || e.title || e.alt || "").replace(/\s+/g, " ").trim().slice(0, 80);
+          const t = (e.getAttribute("aria-label") || e.innerText || (e.type === "password" ? "" : e.value) || e.placeholder || e.title || e.alt || "").replace(/\s+/g, " ").trim().slice(0, 80);
           const kind = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? ":" + e.type : "") + (e.ownerDocument !== document ? " (frame)" : "");
           return "[" + i + "] " + kind + (t ? " " + JSON.stringify(t) : "");
         }).join("\n");
@@ -278,7 +278,7 @@ const lodicaMain = () => {
         return;
       }
       const e = agEls[Number(o.id)];
-      if (o.op === "label") { reply({ label: e ? String(e.getAttribute("aria-label") || e.innerText || e.value || e.title || "").slice(0, 80) : "" }); return; }
+      if (o.op === "label") { reply({ label: e ? String(e.getAttribute("aria-label") || e.innerText || (e.type === "password" ? "" : e.value) || e.title || "").slice(0, 80) : "" }); return; }
       if (o.op === "scroll") { window.scrollBy(0, (o.dir === "up" ? -1 : 1) * innerHeight * 0.8); reply({ result: "ok" }); return; }
       if (!e) { reply({ result: "no such element" }); return; }
       if (o.op === "click") { e.scrollIntoView({ block: "center" }); e.click(); reply({ result: "ok" }); return; }
@@ -456,7 +456,7 @@ const lodicaMain = () => {
 
   document.addEventListener("submit", capture, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && target(e)?.tagName === "INPUT") capture(); }, true);
-  document.addEventListener("click", (e) => { if (isSubmit(e)) capture(); }, true);
+  document.addEventListener("click", (e) => { if (isSubmit(e)) capture(); if (obs) watch(); }, true); // a tap can open a login box
   document.addEventListener("change", (e) => noteUser(target(e)), true);
   window.addEventListener("pagehide", capture);
 
@@ -472,16 +472,14 @@ const lodicaMain = () => {
   }
 
   // Single-page login flows render or reveal the form late; keep watching, throttled.
-  let obs = null;
+  let obs = null, watchTimer = 0, watchRuns = 0;
+  const watchTick = () => { watchTimer = 0; if (obs && scan()) { obs.disconnect(); obs = null; } };
   function watch() {
-    if (obs) return;
-    let timer = 0;
+    watchRuns = 0;
+    if (obs) { if (watchTimer) { clearTimeout(watchTimer); watchTimer = setTimeout(watchTick, 800); } return; }
+    // Pages that never stop changing are checked less and less often, down to once per 8 s.
     obs = new MutationObserver(() => {
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = 0;
-        if (scan()) { obs.disconnect(); obs = null; }
-      }, 800);
+      if (!watchTimer) watchTimer = setTimeout(watchTick, code || signup ? 800 : Math.min(800 * 2 ** Math.max(0, (watchRuns++ >> 3) - 1), 8000));
     });
     obs.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"],
@@ -845,7 +843,7 @@ const lodicaMain = () => {
       if (Date.now() > cookieUntil) { cookieObs.disconnect(); return; }
       if (queued) return;
       queued = true;
-      setTimeout(() => { queued = false; rejectCookies(); }, 250);
+      setTimeout(() => { queued = false; rejectCookies(); }, Date.now() < cookieUntil - 50000 ? 250 : 1500);
     });
     cookieObs.observe(document.documentElement, { childList: true, subtree: true });
     // The hide fallback waits on a timer too: a banner that never mutates again must still go.
@@ -1978,6 +1976,7 @@ a[href*="accounts.google.com"][href*="ServiceLogin"] *,a.gb_Ka *,a.gb_Ea *{color
   // --- Bot challenges: a Cloudflare, Akamai or GoDaddy check page asks the app for compatibility mode ---
 
   function challenged() {
+    if (document.getElementsByTagName("*").length > 1500) return false; // check pages are tiny
     const title = document.title || "";
     const html = document.documentElement ? document.documentElement.innerHTML.slice(0, 60000) : "";
     const text = (document.body && document.body.innerText || "").slice(0, 4000);

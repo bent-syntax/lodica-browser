@@ -50,7 +50,7 @@ server.listen(0, '127.0.0.1', async () => {
     assert.ok(pubInfo.json.active && !('viewers' in pubInfo.json));
     assert.strictEqual((await call(port, 'GET', `/live/${sid}/frame`)).status, 200);
     assert.strictEqual((await call(port, 'GET', `/live/aaaaaaaaaaaa/info`)).json.active, false);
-    assert.deepStrictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.viewers, [{ dev: 'bob00002', name: 'Bob', plat: 'phone' }]);
+    assert.deepStrictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.viewers.map(({ dev, ...v }) => [/^[0-9a-f]{16}$/.test(dev), v]), [[true, { name: 'Bob', plat: 'phone' }]]);
     // The owner leaving the site marks the session away; only the owner can say so.
     await call(port, 'POST', '/api/live', { action: 'state', sid, dev: 'bob00002', away: true });
     assert.strictEqual((await call(port, 'GET', `/api/live/info?sid=${sid}`)).json.away, false);

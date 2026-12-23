@@ -6,6 +6,8 @@ const relay = require("./relay");
 const devices = require("./devices");
 
 const TICK = 900;
+const BOTH_WAYS = ". While you watch, they see the page you are on too.";
+let asking = "";
 let deps = null, st = null, timer = 0, busy = false, ticks = 0, seen = new Set(), watcher = 0;
 
 const nameOf = () => { try { const n = require("./room").state.name; if (n) return String(n).slice(0, 32); } catch { /* no chat name */ } return String(devices.name()).slice(0, 32); };
@@ -96,7 +98,7 @@ async function tick() {
       push({ away: false, url: t.url, title: t.title || "", other, otherName: mine.viewerName || "", otherPlat: mine.otherPlat || "" });
     } else {
       // Viewer: send my own page back, fetch the sharer's.
-      if (active) { const jpeg = await grab(); if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id() + "&plat=desktop", 10000, jpeg); }
+      if (active && !mine.away) { const jpeg = await grab(); if (jpeg && st === mine) await relay.requestRaw("PUT", "/api/live/frame?sid=" + mine.sid + "&dev=" + devices.id() + "&plat=desktop", 10000, jpeg); }
       const [s, buf] = await relay.requestRaw("GET", "/api/live/frame?sid=" + mine.sid + "&of=" + mine.ownerDev, 8000);
       if (s === 404) { await stop(); return; }
       let away = false, url = mine.url, title = mine.title;
@@ -120,17 +122,23 @@ async function discover() {
       if (s.owner.dev === devices.id() || s.away || seen.has(s.sid)) continue;
       seen.add(s.sid);
       if (seen.size > 200) seen = new Set([...seen].slice(-50));
-      deps.ui.toast(s.owner.name + " is sharing a page", "Watch").then((yes) => { if (yes) watch(s.sid); });
+      deps.ui.toast(s.owner.name + " is sharing a page" + BOTH_WAYS, "Watch").then((yes) => { if (yes) watch(s.sid); });
     }
   } catch { /* offline */ }
 }
 
-/** A shared link ends in #lodica-live=<id>: opening it in Lodica joins that live share (anywhere else it is just the page). */
+/** A shared link ends in #lodica-live=<id>: opening it in Lodica offers to join that live share (anywhere else it is just the page). */
 function fromUrl(u) {
   const m = /#lodica-live=([0-9a-f]{12})$/.exec(String(u || ''));
   if (!m || (st && st.sid === m[1]) || !relay.available) return;
   seen.add(m[1]);
-  watch(m[1]).then((r) => { if (!r.ok && deps) deps.ui.toast(r.error); });
+  // Any page can carry such a link, and watching sends pictures of the viewer's own page: always ask first.
+  if (!deps || asking === m[1]) return;
+  asking = m[1];
+  deps.ui.toast("This link opens a live shared page" + BOTH_WAYS, "Watch").then((yes) => {
+    asking = "";
+    if (yes) watch(m[1]).then((r) => { if (!r.ok) deps.ui.toast(r.error); });
+  });
 }
 
 const state = () => (st ? { role: st.role, sid: st.sid, host: st.host } : null);

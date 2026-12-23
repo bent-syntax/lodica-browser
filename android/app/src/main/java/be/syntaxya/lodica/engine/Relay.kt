@@ -618,7 +618,7 @@ object Relay {
         if (mails.none { it.id == m.id }) mails.add(0, m)
         incoming = m
         notify(alias, m)
-        codeOf(m)?.let { Helper.code(alias, it) }
+        codeOf(m)?.let { Helper.code(alias, it, m.from) }
     }
 
     /** `canva.com`, `bbc.co.uk`: the registrable part of [host], close enough without a suffix list. */

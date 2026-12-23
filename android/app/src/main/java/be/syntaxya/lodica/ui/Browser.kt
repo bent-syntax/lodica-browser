@@ -439,7 +439,10 @@ private fun LiveInviteChip(inv: be.syntaxya.lodica.engine.Live.Invite) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Surface(shape = RoundedCornerShape(20.dp), color = GraphiteRaised, contentColor = Mist, shadowElevation = 4.dp, modifier = Modifier.padding(bottom = 6.dp)) {
         Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${inv.name} is sharing a page", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false).padding(vertical = 8.dp)) {
+                Text("${inv.name} is sharing a page", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("While you watch, they see the page you are on too.", color = Muted, fontSize = 12.sp)
+            }
             TextButton(onClick = { be.syntaxya.lodica.engine.Live.watch(ctx, inv) }) { Text("Watch", color = Amber, fontSize = 13.sp) }
             TextButton(onClick = { be.syntaxya.lodica.engine.Live.invite = null }) { Text("Not now", color = Muted, fontSize = 13.sp) }
         }

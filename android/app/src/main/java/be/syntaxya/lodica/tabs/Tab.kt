@@ -42,7 +42,11 @@ class Tab(
     var loading by mutableStateOf(false)
     var canBack by mutableStateOf(false)
     var canFwd by mutableStateOf(false)
-    var secure by mutableStateOf(true)
+    var secure by mutableStateOf(false)
+    /** No page has reported in yet: [url] is only where the tab is going, not what it shows. */
+    var awaiting by mutableStateOf(false)
+    /** When the user last tapped a link here or sent the tab somewhere; only shortly after that may a page open another app. */
+    var gestureAt = 0L
     var origin by mutableStateOf("")
     var navStart: String? = null
     var blocked by mutableIntStateOf(0)

@@ -955,7 +955,7 @@ object PcTabs {
             .map { PcTab(it.title.ifBlank { it.host }, it.url, false) } else emptyList()
         val chats = Chats.raw().map { c -> PcChat(c.id, c.title, c.updated, c.messages.map { PcMsg(it.role, it.text, it.t) }, c.deleted) }
         var hist = if (shareHistory) History.recent(300).filter { !it.url.startsWith("about:") }.map { PcHist(it.url, it.title, it.last, it.visits) } else null
-        val sealed = if (pw != null || tk != null) LinkKey.sealData(json.encodeToString(PcSecret(pw, tk))) else null
+        val secret = if (pw != null || tk != null) json.encodeToString(PcSecret(pw, tk)) else null
         val settings = if (linkShare["settings"] == true) settingsMap() else null
         val stamp = if (settings != null) settingsStamp() else 0L
         val sites = if (linkShare["sites"] == true)
@@ -964,13 +964,15 @@ object PcTabs {
         val shortcuts = if (linkShare["shortcuts"] == true) Prefs.quickList().map { PcShortcut(it.first, it.second) } else null
         val character = if (linkShare["character"] == true) Room.characterOut(app)?.let { PcCharacter(it.glyph, it.desc, it.custom, it.art, it.hands, it.bubble, it.at) } else null
         val notes = if (linkShare["notes"] == true) Notebook.forSync(Notebook.everything()).map { PcNote(it.id, if (it.deleted) null else it.text, if (it.deleted) true else null, it.at) } else null
-        val data = PcData(null, shortcuts, settings, stamp, sites, hidden, null, sealed, if (sealed != null) LinkKey.keyId() else null, LinkKey.keyId(), character, notes)
-        val dataSig = fp(json.encodeToString(data))
-        val sig = list.joinToString("\n") { it.url + "\t" + it.title } + "\n@" + (hist?.size ?: -1) + "\n#" +
+        // Plain text, only to see whether anything changed: the sealed text is different every time. Never send this one.
+        val plain = PcData(null, shortcuts, settings, stamp, sites, hidden, null, secret, if (secret != null) LinkKey.keyId() else null, LinkKey.keyId(), character, notes)
+        val dataSig = fp(json.encodeToString(plain))
+        val sig = list.joinToString("\n") { it.url + "\t" + it.title } + "\n@" + (hist?.size ?: -1) + ":" + (hist?.firstOrNull()?.time ?: 0L) + "\n#" +
             chats.joinToString(",") { it.id + ":" + it.updated } + "\n$" + dataSig
         if (sig == lastSent) return
         lastSent = sig
         lastKeep = System.currentTimeMillis()
+        val data = plain.copy(sealed = secret?.let { LinkKey.sealData(it) })
         Relay.scope.launch {
             io.withLock {
                 var tooBig = false

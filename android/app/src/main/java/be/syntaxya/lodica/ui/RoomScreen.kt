@@ -597,7 +597,7 @@ private fun FileBody(m: RoomMsg) {
     LaunchedEffect(id) {
         if (m.fileType.startsWith("image/") && preview == null && m.fileSize <= 20L * 1024 * 1024) withContext(Dispatchers.IO) {
             val bytes = Room.fetchFile(id)
-            preview = bytes?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
+            preview = bytes?.let { runCatching { be.syntaxya.lodica.engine.decodeCapped(it) }.getOrNull() }
         }
     }
     // Tap the picture to see it big: a full-screen view you can close with a tap or Back.

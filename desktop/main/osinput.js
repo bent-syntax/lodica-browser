@@ -42,7 +42,10 @@ function linuxArgs(e, w, h) {
   return null;
 }
 
-const psQuote = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+// PowerShell also ends a string at the curly single quotes.
+const psQuote = (s) => "'" + String(s).replace(/['\u2018-\u201b]/g, "$&$&") + "'";
+/** SendKeys gives + ^ % ~ ( ) { } [ ] a meaning of their own; in braces they are plain characters. */
+const sendKeys = (s) => s.replace(/[+^%~(){}[\]]/g, "{$&}").replace(/\r?\n/g, "{ENTER}");
 
 /** Windows PowerShell script for one event, or null when unsupported. */
 function windowsScript(e, w, h) {
@@ -67,7 +70,7 @@ function windowsScript(e, w, h) {
   }
   if (e.t === "text") {
     const s = String(e.text || "").slice(0, 500);
-    return s ? `Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait(${psQuote(s)})` : null;
+    return s ? `Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait(${psQuote(sendKeys(s))})` : null;
   }
   return null;
 }

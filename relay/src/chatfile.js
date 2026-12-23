@@ -45,7 +45,7 @@ function cleanName(v) {
   let n = typeof v === 'string' ? v : '';
   n = n.split(/[\\/]/).pop().normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩"*:<>?|;%]/g, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').replace(/[. ]+$/, '');
   if (n.length > 80) { const i = n.lastIndexOf('.'); const ext = i > 0 && n.length - i <= 10 ? n.slice(i) : ''; n = n.slice(0, 80 - ext.length) + ext; }
-  return n || 'file';
+  return n.toWellFormed() || 'file'; // the cut can split an emoji, and half of one cannot go in a download header
 }
 
 function ext(name) { const i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i + 1).toLowerCase(); }
@@ -81,8 +81,8 @@ function badHead(clean, head) {
 }
 
 /**
- * Streams the request body to disk. Content-Length is required; space for it is reserved up front and the oldest files
- * are dropped to make room. Resolves to { file } or { status, error }.
+ * Streams the request body to disk. Content-Length is required. The oldest files are dropped to make room as the bytes arrive, so a
+ * request that only announces a large file pushes nothing out. Resolves to { file } or { status, error }.
  */
 async function put(req, name) {
   prune();
@@ -95,16 +95,16 @@ async function put(req, name) {
   const early = badHead(clean, null);
   if (early) return early;
   init();
-  while (total + size > MAX_TOTAL && files.size) drop(files.keys().next().value);
-  if (total + size > MAX_TOTAL) return bad(507, 'the chat file store is full');
-  total += size;
   const id = crypto.randomBytes(12).toString('hex');
   const tmp = path.join(DIR, id + '.part');
-  let head = Buffer.alloc(0); let n = 0; let rejected = null;
+  let head = Buffer.alloc(0); let n = 0; let used = 0; let rejected = null;
   const gate = new Transform({
     transform(chunk, enc, cb) {
       n += chunk.length;
       if (n > size) return cb(Object.assign(new Error('too long'), { st: bad(400, 'body longer than Content-Length') }));
+      used += chunk.length; total += chunk.length;
+      while (total > MAX_TOTAL && files.size) drop(files.keys().next().value);
+      if (total > MAX_TOTAL) return cb(Object.assign(new Error('full'), { st: bad(507, 'the chat file store is full') }));
       if (head.length < 16) {
         head = Buffer.concat([head, chunk.subarray(0, 16 - head.length)]);
         const e = head.length >= 16 ? badHead(clean, head) : null;
@@ -119,7 +119,7 @@ async function put(req, name) {
     rejected = badHead(clean, head);
     if (rejected) throw new Error('refused');
   } catch (e) {
-    total -= size;
+    total -= used;
     fs.unlink(tmp, () => {});
     return rejected || e.st || bad(400, 'upload failed');
   }

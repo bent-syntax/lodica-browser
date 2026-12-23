@@ -70,7 +70,7 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:157.0.20260924084938")
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139")
     // QR decoding for importing an authenticator export from a screenshot
     implementation("com.google.zxing:core:3.5.3")
 

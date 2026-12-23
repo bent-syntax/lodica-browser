@@ -36,6 +36,15 @@ function parseSni(b) {
   return '';
 }
 
+const peers = new Map(); // local port of a passed-on connection -> its client
+
+/** The client's real address, also for a connection that the edge passed on over loopback. */
+function addressOf(sock) {
+  const a = (sock && sock.remoteAddress) || '?';
+  const p = /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(a) ? peers.get(sock.remotePort) : null;
+  return (p && p.addr) || a;
+}
+
 function start(log) {
   const routes = new Map();
   if (cfg.edgeApiHost) routes.set(cfg.edgeApiHost, cfg.apiPort);
@@ -58,6 +67,9 @@ function start(log) {
       client.on('close', () => up.destroy());
       up.on('close', () => client.destroy());
       up.on('connect', () => {
+        const local = up.localPort, peer = { addr: client.remoteAddress };
+        peers.set(local, peer);
+        up.on('close', () => { if (peers.get(local) === peer) peers.delete(local); });
         up.write(buf);
         client.pipe(up); up.pipe(client);
         client.resume();
@@ -70,4 +82,4 @@ function start(log) {
   return server;
 }
 
-module.exports = { start, parseSni };
+module.exports = { start, parseSni, addressOf };

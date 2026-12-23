@@ -31,9 +31,14 @@ object Playback : MediaSession.Delegate {
 
     fun init(ctx: Context) { app = ctx.applicationContext }
 
+    /** The session that is playing now; its tab is not unloaded. */
+    var playingSession: GeckoSession? = null
+        private set
+
     override fun onActivated(session: GeckoSession, mediaSession: MediaSession) { media = mediaSession }
 
     override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+        if (playingSession === session) playingSession = null
         if (media !== mediaSession) return
         media = null; playing = false
         app.stopService(Intent(app, PlaybackService::class.java))
@@ -46,10 +51,12 @@ object Playback : MediaSession.Delegate {
     }
 
     override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+        playingSession = session
         media = mediaSession; playing = true; refresh()
     }
 
     override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+        if (playingSession === session) playingSession = null
         if (media !== mediaSession) return
         playing = false; refresh()
     }

@@ -72,8 +72,8 @@ function tokenOk(candidate) {
 // Simple per-IP auth-failure limiter (brute-force damping).
 const fails = new Map();
 const FAIL_WINDOW = 15 * 60e3, FAIL_MAX = 20;
-// Connections relayed by the edge (see edge.js) all come from loopback, so the real client is
-// unknown there; the token is 256-bit random, so skip the limiter rather than lock everyone out.
+// A loopback address here means a local reverse proxy that did not say who the client is (edge.js does).
+// The token is 256-bit random, so skip the limiter rather than lock everyone out.
 const isLoopback = (ip) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 function limited(ip) {
   if (isLoopback(ip)) return false;

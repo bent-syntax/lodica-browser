@@ -113,6 +113,12 @@ const server = http.createServer((q, r) => {
   assert.ok(log.some((x) => x[0] === 'delete' && /\/d1\/delete/.test(x[1])) && !log.some((x) => x[0] === 'delete' && /\/d2\/delete/.test(x[1])), JSON.stringify(log));
   assert.strictEqual(local.filter((e) => /dup\.example/.test(e.origin)).length, 1);
   assert.strictEqual(local.find((e) => /dup\.example/.test(e.origin)).pass, 'new-copy');
+  // Two services on one address but another port are different accounts: neither copy is trashed.
+  const port = (id, n) => { const d = dup(id, 'pw-' + n, '2026-04-01T00:00:00Z'); d.login.uris[0].uri = wrap('http://home.test:' + n, uk); return d; };
+  ciphers.push(port('p1', 8080), port('p2', 9090));
+  assert.ok((await api.sync()).ok);
+  assert.ok(!log.some((x) => x[0] === 'delete' && /\/p[12]\/delete/.test(x[1])), JSON.stringify(log));
+  assert.strictEqual(local.filter((e) => /home\.test/.test(e.origin)).length, 2);
   api.logout();
   assert.strictEqual(api.state().connected, false);
 

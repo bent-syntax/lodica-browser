@@ -33,6 +33,15 @@ function channel(id) {
   return c;
 }
 const live = (c) => !!c.frame && Date.now() - c.frame.at < EXPIRE_MS;
+
+// Expired pictures and unused channels leave memory.
+const MAX_LIVE = 60;
+setInterval(() => {
+  for (const [k, c] of channels) {
+    if (c.frame && !live(c)) c.frame = null;
+    if (!c.frame && !c.waiters.length && !c.inWaiters.length && !c.queue.length && !c.requests.some((r) => Date.now() - r.at < REQUEST_MS)) channels.delete(k);
+  }
+}, 15000).unref();
 const requestPending = (id) => channel(id).requests.some((r) => Date.now() - r.at < REQUEST_MS);
 
 function wake(c) { const w = c.waiters; c.waiters = []; for (const f of w) f(); }
@@ -49,6 +58,7 @@ async function put(req, res, h) {
   if (!b || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return h.sendText(req, res, 400, 'not a jpeg');
   const phoneId = cleanId(channelOf(req));
   const c = channel(phoneId);
+  if (!live(c) && [...channels.values()].filter(live).length >= MAX_LIVE) return h.sendText(req, res, 503, 'too many shared screens');
   c.frame = { seq: ++c.seq, at: Date.now(), data: b };
   c.requests = []; // a running share makes any earlier request to this channel irrelevant
   // A frame also answers that phone's pending request to any desktop.

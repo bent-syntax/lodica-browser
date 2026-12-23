@@ -41,23 +41,6 @@ object Engine {
         Prefs.init(ctx)
         Secret.init(ctx)
         Vault.init(ctx)
-        Profile.load()
-        Vpn.init()
-        Vaultwarden.init()
-        Meter.init(ctx)
-        Playback.init(ctx)
-        History.init(ctx)
-        Relay.init(ctx)
-        Emojis.init(ctx)
-        Notifier.schedule(ctx)
-        ChatService.start(ctx)
-        PcTabs.init(ctx)
-        Memory.init(ctx)
-        Ai.init(ctx)
-        Chats.init()
-        Chats.onChange = { PcTabs.changed() }
-        Notebook.init(ctx)
-        Notebook.onChange = { PcTabs.changed() }
 
         val blocking = ContentBlocking.Settings.Builder()
             .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS)
@@ -107,6 +90,22 @@ object Engine {
         step("ublock") { ublockMode(runtime) }
         step("helper") { Helper.install(ctx, runtime) }
         step("extensions") { Extensions.init(ctx) }
+        // Gecko boots on its own thread from here on, so the keystore and file reads below overlap with it instead of holding it up.
+        step("profile") { Profile.load() }
+        step("vpn") { Vpn.init() }
+        step("vaultwarden") { Vaultwarden.init() }
+        step("meter") { Meter.init(ctx) }
+        step("playback") { Playback.init(ctx) }
+        step("history") { History.init(ctx) }
+        step("relay") { Relay.init(ctx) }
+        step("emojis") { Emojis.init(ctx) }
+        step("notifier") { Notifier.schedule(ctx) }
+        step("chat") { ChatService.start(ctx) }
+        step("pctabs") { PcTabs.init(ctx) }
+        step("memory") { Memory.init(ctx) }
+        step("ai") { Ai.init(ctx) }
+        step("chats") { Chats.init(); Chats.onChange = { PcTabs.changed() } }
+        step("notebook") { Notebook.init(ctx); Notebook.onChange = { PcTabs.changed() } }
         // GeckoView installs its own crash handler while starting; wrap it so Java crashes are still recorded.
         val h = android.os.Handler(android.os.Looper.getMainLooper())
         for (ms in longArrayOf(0, 1000, 4000)) h.postDelayed({ be.syntaxya.lodica.CrashLog.install(ctx) }, ms)

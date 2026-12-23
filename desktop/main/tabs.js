@@ -215,7 +215,8 @@ function wire(t, wc) {
     if (global.lodicaPdfTaken && global.lodicaPdfTaken.delete(url)) return;
     t.loading = false; t.progress = 1;
     if (!errorpage.isErrorUrl(url) && !errorpage.isActionUrl(url) && /^(https?|file):/i.test(url)) {
-      errorpage.crashLog({ kind: "load-failed", reason: desc + " (" + code + ")", url });
+      if (!t.private) errorpage.crashLog({ kind: "load-failed", reason: desc + " (" + code + ")", url });
+      t.failedFile = url;
       setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(errorpage.url(code, desc, url)).catch(() => {}); });
     } else if (t === cur) deps.ui.toast("Could not load page (" + desc + ")");
     pushTab(t);
@@ -235,14 +236,15 @@ function wire(t, wc) {
     if (!errorpage.isActionUrl(e.url)) return;
     e.preventDefault();
     const { action, url } = errorpage.parseAction(e.url);
-    if (!/^(https?|file):/i.test(url)) return;
+    // Any page can link to these addresses, so they only count on the error page itself, and a local file only when that file just failed here.
+    if (!errorpage.isErrorUrl(wc.getURL()) || !(/^https?:/i.test(url) || (/^file:/i.test(url) && url === t.failedFile))) return;
     if (action === "retry") wc.loadURL(url).catch(() => {});
     else if (action === "noblock") { t.noBlock = hostOf(url); wc.loadURL(url).catch(() => {}); }
     else if (action === "external" && /^https?:/i.test(url)) shell.openExternal(url);
   });
   wc.on("render-process-gone", (_, details) => {
     const reason = details?.reason || "unknown";
-    errorpage.crashLog({ kind: "render-process-gone", reason, exitCode: details?.exitCode, url: t.url });
+    errorpage.crashLog({ kind: "render-process-gone", reason, exitCode: details?.exitCode, url: t.private ? "" : t.url });
     if (reason === "clean-exit") return;
     t.loading = false;
     const now = Date.now();
@@ -273,7 +275,7 @@ function wire(t, wc) {
 function capture(t) {
   if (!alive(t) || t.crashed) return Promise.resolve(t.thumb);
   return t.view.webContents.capturePage()
-    .then(img => { if (!img.isEmpty()) t.thumb = img.resize({ width: 320 }).toDataURL(); return t.thumb; })
+    .then(img => { if (!img.isEmpty()) t.thumb = img.resize({ width: 320, quality: "good" }).toDataURL(); return t.thumb; })
     .catch(() => t.thumb);
 }
 
@@ -577,7 +579,7 @@ function setLogo(png) { LOGO = "data:image/png;base64," + png.toString("base64")
 function listing() {
   const byRecent = (a, b) => b.lastUsed - a.lastUsed;
   return {
-    tabs: open().map(t => ({ ...info(t), current: t === cur, icon: ((t.url || "").startsWith("lodica://search/") || isSettingsUrl(t.url)) ? LOGO : (t.icons && t.icons[0]) || fallbackIcon(t.url) })),
+    tabs: open().map(t => ({ ...info(t), current: t === cur, icon: ((t.url || "").startsWith("lodica://search/") || isSettingsUrl(t.url)) ? LOGO : t.private ? "" : (t.icons && t.icons[0]) || fallbackIcon(t.url) })),
     archived: list.filter(t => t.archived).sort(byRecent).map(info),
     closed: closed.map(c => ({ title: c.title || c.url, url: c.url })),
   };

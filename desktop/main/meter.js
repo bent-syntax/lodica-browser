@@ -2,7 +2,9 @@
 const store = require("./store");
 
 let data = store.load("meter", {});
-const persist = () => store.save("meter", () => data);
+let queued = false;
+// At most one write per 15 s. store.save alone restarts its timer on every request, so steady traffic would never be written.
+const persist = () => { if (queued) return; queued = true; store.save("meter", () => { queued = false; return data; }, 15000); };
 
 function add(key, n) { data[key] = (data[key] || 0) + n; persist(); }
 function blocked(host) { if (host) add("b:" + host, 1); }

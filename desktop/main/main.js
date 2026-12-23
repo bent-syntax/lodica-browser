@@ -68,11 +68,11 @@ function startNotifier(m) {
   });
 }
 
-function serveLodica(req) {
+function serveLodica(req, ses) {
   let u;
   try { u = new URL(req.url); } catch { return new Response("Bad request", { status: 400 }); }
   if (u.hostname === "error") return require("./errorpage").serve(req.url);
-  if (u.hostname === "pdf") return servePdf(req, u);
+  if (u.hostname === "pdf") return servePdf(req, u, ses);
   if (u.hostname === "settings") return new Response("<!doctype html><title>Settings</title><body style=\"background:#17181B\">", { headers: { "content-type": "text/html" } });
   if (u.hostname !== "search") return new Response("Not found", { status: 404 });
   let rel;
@@ -125,14 +125,8 @@ async function saveDocxRaw(req, u, kind = "docx") {
 }
 
 // Bundled pdf.js viewer. Remote and local PDFs go through /f?u=<url> so the viewer reads them same-origin.
-function servePdf(req, u) {
-  if (u.pathname === "/docx-html") {
-    const target = u.searchParams.get("u") || "";
-    if (!/^(https?|file):/i.test(target)) return new Response("Forbidden", { status: 403 });
-    return require("./docx").toHtml(target)
-      .then(html => new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }))
-      .catch(e => new Response(String(e.message), { status: 500 }));
-  }
+// This origin can read local files, so nothing fetched for a page may ever be answered here as HTML or script.
+function servePdf(req, u, ses) {
   if (u.pathname === "/docx-save" && req.method === "POST") return saveDocx(req);
   if (u.pathname === "/rev-image") {
     const png = require("./reverseimage").take(u.searchParams.get("id") || "");
@@ -143,17 +137,17 @@ function servePdf(req, u) {
   if (u.pathname === "/docx-raw") {
     const target = u.searchParams.get("u") || "";
     if (!/^(https?|file):/i.test(target)) return new Response("Forbidden", { status: 403 });
-    return net.fetch(target).then(async (r) => {
+    return ses.fetch(target).then(async (r) => {
       if (!r.ok) return new Response("HTTP " + r.status, { status: 502 });
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length > 50 * 1024 * 1024) return new Response("File too large", { status: 413 });
-      return new Response(buf, { headers: { "Content-Type": "application/octet-stream" } });
+      return new Response(buf, { headers: { "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff" } });
     }).catch((e) => new Response(String(e.message), { status: 500 }));
   }
   if (u.pathname === "/docx") {
     const target = u.searchParams.get("u") || "";
     if (!/^(https?|file):/i.test(target)) return new Response("Forbidden", { status: 403 });
-    return require("./docx").toPdf(target)
+    return require("./docx").toPdf(target, ses)
       .then(pdf => new Response(pdf, { headers: { "Content-Type": "application/pdf" } }))
       .catch(e => new Response("Could not open this document: " + e.message, { status: 500 }));
   }
@@ -163,9 +157,9 @@ function servePdf(req, u) {
     const headers = {};
     const range = req.headers.get("range");
     if (range) headers.Range = range;
-    if (!/^file:/i.test(target)) return fetchPdf(target, headers, range);
+    if (!/^file:/i.test(target)) return fetchPdf(target, headers, range, ses);
     // Local files: note every request and its outcome in media-debug.log, so a PDF that shows nothing can be traced.
-    return fetchPdf(target, headers, range).then((r) => {
+    return fetchPdf(target, headers, range, ses).then((r) => {
       try { mediaLog("pdf-file " + String(target).slice(0, 200) + " range=" + (range || "-") + " -> " + r.status + " " + (r.headers.get("content-length") || "")); } catch { /* no log */ }
       return r;
     });
@@ -189,7 +183,7 @@ const pdfKeep = new Map();
 const pdfLoading = new Map();
 /** A whole PDF as 200, or the asked part as 206 with its Content-Range (pdf.js reads big files in pieces). */
 function pdfBytes(buf, range) {
-  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
+  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff" };
   const m = /bytes=(\d*)-(\d*)/.exec(range || "");
   if (!m) return new Response(buf, { headers: h });
   const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], buf.length - 1) : buf.length - 1;
@@ -200,7 +194,7 @@ function pdfBytes(buf, range) {
 /** A local PDF: only the asked bytes are read from disk (pdf.js asks for many small pieces; reading the whole file each time made big PDFs crawl). */
 async function localPdf(file, range) {
   const size = (await fs.promises.stat(file)).size;
-  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes" };
+  const h = { "Content-Type": "application/pdf", "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff" };
   const m = /bytes=(\d*)-(\d*)/.exec(range || "");
   if (!m) return new Response(await fs.promises.readFile(file), { headers: h });
   const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], size - 1) : size - 1;
@@ -213,7 +207,7 @@ async function localPdf(file, range) {
   } finally { await fh.close(); }
 }
 
-async function fetchPdf(target, headers, range) {
+async function fetchPdf(target, headers, range, ses) {
   // A local file: file:// answers a Range request with the asked bytes but status 200 and no Content-Range, which pdf.js reads as the
   // whole file, so any PDF over its first chunk arrived cut off and showed nothing.
   if (/^file:/i.test(target)) {
@@ -227,23 +221,24 @@ async function fetchPdf(target, headers, range) {
     }
   }
   // A remote PDF is downloaded once and every later piece pdf.js asks for comes from memory: asking the server per piece made big PDFs very laggy.
-  const kept = pdfKeep.get(target);
+  const key = (ses === session.defaultSession ? "" : "private ") + target; // a private tab's PDFs and logins stay apart
+  const kept = pdfKeep.get(key);
   if (kept) return pdfBytes(kept, range);
   // pdf.js fires several requests at once at the start: they all wait for the same download.
-  let job = pdfLoading.get(target);
+  let job = pdfLoading.get(key);
   if (!job) {
     job = (async () => {
-      const res = await net.fetch(target).catch(() => null);
+      const res = await ses.fetch(target).catch(() => null);
       const type = res ? res.headers.get("content-type") || "" : "";
       if (res && res.ok && /pdf/i.test(type)) {
         const buf = Buffer.from(await res.arrayBuffer());
-        pdfKeep.set(target, buf);
+        pdfKeep.set(key, buf);
         if (pdfKeep.size > 8) pdfKeep.delete(pdfKeep.keys().next().value);
         return buf;
       }
       return res;
-    })().finally(() => pdfLoading.delete(target));
-    pdfLoading.set(target, job);
+    })().finally(() => pdfLoading.delete(key));
+    pdfLoading.set(key, job);
   }
   const got = await job;
   if (Buffer.isBuffer(got)) return pdfBytes(got, range);
@@ -252,11 +247,11 @@ async function fetchPdf(target, headers, range) {
   try { mediaLog("pdf-viewer gave up on " + String(target).slice(0, 200) + " (" + (got ? got.status : "no answer") + "), opening it normally"); } catch { /* no log */ }
   const enc = encodeURIComponent(encodeURIComponent(target));
   setTimeout(() => { for (const wc of require("electron").webContents.getAllWebContents()) { try { if (!wc.isDestroyed() && wc.getURL().includes(enc)) wc.loadURL(target).catch(() => {}); } catch { /* gone */ } } }, 0);
-  return got || new Response("Not found", { status: 502 });
+  return new Response("Not a PDF", { status: got && !got.ok && got.status >= 400 ? got.status : 502 });
 }
 
 function registerProtocol(ses) {
-  try { ses.protocol.handle("lodica", serveLodica); } catch (e) { console.error("lodica protocol", e.message); }
+  try { ses.protocol.handle("lodica", (req) => serveLodica(req, ses)); } catch (e) { console.error("lodica protocol", e.message); }
 }
 
 const sessions = () => [session.defaultSession, session.fromPartition(PRIVATE)];
@@ -427,7 +422,8 @@ const mediaLog = (line) => {
     fs.appendFileSync(f, new Date().toISOString() + " " + line + "\n");
   } catch { /* no disk */ }
 };
-function watchMedia(wc) {
+function watchMedia(t, wc) {
+  if (t.private) return; // nothing about private tabs is written to disk
   const where = () => { try { return new URL(wc.getURL()).hostname; } catch { return ""; } };
   wc.on("media-started-playing", () => mediaLog("playing " + where()));
   wc.on("media-paused", () => mediaLog("paused " + where()));
@@ -447,7 +443,7 @@ function watchMedia(wc) {
 }
 
 function onView(t, wc) {
-  watchMedia(wc);
+  watchMedia(t, wc);
   wc.on("before-input-event", (e, i) => {
     if (i.type === "keyDown" && i.control && i.alt && i.shift && i.key.toLowerCase() === "d") {
       global.lodicaSwipeDebug = !global.lodicaSwipeDebug; dbg.counts = {}; e.preventDefault(); return;
@@ -642,7 +638,7 @@ app.whenReady().then(async () => {
   // Widevine DRM (Spotify, Netflix...) comes with the castlabs Electron build as a component; wait for it, but never block startup for long.
   try {
     const { components } = require("electron");
-    if (components && components.whenReady) await Promise.race([components.whenReady(), new Promise((r) => setTimeout(r, 20000))]);
+    if (components && components.whenReady) await Promise.race([components.whenReady(), new Promise((r) => setTimeout(r, 1500))]); // a slow first download goes on in the background
   } catch (e) { console.error("widevine", e.message); }
   // Dark mode set to "system": re-colour every open page when the desktop theme changes.
   const onSchemeChange = () => { if (require("./prefs").p.darkMode === "system") require("./helper").pushPage(); };
@@ -678,10 +674,12 @@ app.whenReady().then(async () => {
   require("./desktopdraw").init();
   Promise.resolve().then(() => clipboard.readText()).then((t) => { lastClip = String(t || "").trim(); }).catch(() => { /* no clipboard */ });
   uiView.webContents.loadFile(path.join(ROOT, "ui", "index.html")).catch(e => console.error("ui load", e.message));
-  panelView.webContents.loadFile(path.join(ROOT, "ui", "aipanel.html")).catch(e => console.error("panel load", e.message));
-  lyricsView.webContents.loadFile(path.join(ROOT, "ui", "lyrics.html")).catch(e => console.error("lyrics load", e.message));
-  dividerView.webContents.loadFile(path.join(ROOT, "ui", "divider.html")).catch(e => console.error("divider load", e.message));
   topView.webContents.loadFile(path.join(ROOT, "ui", "top.html")).catch(e => console.error("top load", e.message));
+  // Hidden at start, so they wait until the window is up.
+  uiView.webContents.once("did-finish-load", () => setTimeout(() => {
+    for (const [v, f] of [[panelView, "aipanel.html"], [lyricsView, "lyrics.html"], [dividerView, "divider.html"]])
+      if (v.webContents?.isDestroyed() === false) v.webContents.loadFile(path.join(ROOT, "ui", f)).catch(e => console.error(f, e.message));
+  }, 1000));
   // A dying UI renderer must not leave a dead window: log it and reload the view.
   const errorpage = require("./errorpage");
   for (const v of [uiView, topView]) {

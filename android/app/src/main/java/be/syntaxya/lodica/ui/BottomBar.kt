@@ -226,12 +226,15 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
             val label = when {
                 locked -> "Private tab locked"
                 home -> "Search or type URL"
+                tab!!.spawned && tab.awaiting -> "Opening page" // the opener can still write in it, so no address yet
                 else -> Prefs.searchQuery(tab!!.url)
                     ?: Prefs.ownNameFor(tab.host)
                     ?: (if (Prefs.showRedirectOrigin && tab.origin.isNotEmpty()) tab.origin else null)
                     ?: tab.host.ifBlank { tab.url }
             }
-            val path = if (home || locked || tab == null || tab.host.isBlank() || label != tab.host) ""
+            // The end of a long host is the part that says whose site it is, so that end always stays visible.
+            val long = !home && !locked && label == tab?.host && label.length > 24
+            val path = if (home || locked || long || tab == null || tab.host.isBlank() || label != tab.host) ""
                 else tab.url.substringAfter("://").substringAfter(tab.host, "").substringBefore('?').substringBefore('#').trimEnd('/')
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
@@ -239,7 +242,7 @@ private fun MainBar(tab: Tab?, onEdit: () -> Unit) {
                     if (path.length > 1) withStyle(androidx.compose.ui.text.SpanStyle(color = Muted)) { append(path) }
                 },
                 color = if (home || locked) Muted else Mist,
-                fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 15.sp, maxLines = 1, overflow = if (long) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             val routed = !home && !locked && Relay.routed(tab!!.url)
@@ -327,11 +330,8 @@ private fun EditBar(query: TextFieldValue, onQuery: (TextFieldValue) -> Unit) {
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Back goes to the previous page and leaves the typed address alone: the bar stays open with the same text.
-        val page = TabManager.current
-        IconButton(enabled = page?.canBack == true, onClick = { page?.session?.goBack() }) {
-            Icon(LodicaIcons.Back, "Back", tint = if (page?.canBack == true) Mist else Muted)
-        }
+        // Closes the search and returns to the page that was open, unchanged. It never goes back in the page's history.
+        IconButton(onClick = { Ui.editing = false }) { Icon(LodicaIcons.Back, "Back to page", tint = Mist) }
         Box(
             Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Graphite)
                 // Initial pass: a horizontal slide is claimed before the field's own long-press selection sees it; taps pass through.

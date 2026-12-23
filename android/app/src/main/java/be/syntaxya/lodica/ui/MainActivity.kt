@@ -95,6 +95,10 @@ class MainActivity : HostActivity() {
             LaunchedEffect(be.syntaxya.lodica.ui.theme.ThemeState.systemDark) {
                 if (Prefs.darkMode == be.syntaxya.lodica.engine.DarkMode.SYSTEM) be.syntaxya.lodica.engine.Helper.push()
             }
+            // Private pages stay out of the preview in the recent apps list.
+            if (android.os.Build.VERSION.SDK_INT >= 33) LaunchedEffect(Unit) {
+                androidx.compose.runtime.snapshotFlow { TabManager.current?.private == true }.collect { setRecentsScreenshotEnabled(!it) }
+            }
             LaunchedEffect(TabManager.fullscreen) {
                 val c = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
                 if (TabManager.fullscreen) {
@@ -138,6 +142,7 @@ class MainActivity : HostActivity() {
 
     private fun handle(i: Intent?) {
         i ?: return
+        if (!TabManager.ready) { setIntent(i); return } // the crash report is on screen and nothing has started yet
         if (i.action == Relay.ACTION_MAIL) {
             Ui.menuOpen = false
             Relay.incoming = null

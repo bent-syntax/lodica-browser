@@ -41,10 +41,14 @@ object Vaultwarden {
     private val dirty = java.util.Collections.synchronizedSet(HashSet<String>())
     private var lastSync = 0L
 
+    /** Kept on disk too: a change made just before the app closes must not lose to the server's older copy. */
+    private fun saveDirty() { Secret.put("vwdirty", synchronized(dirty) { dirty.toList() }.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }) }
+
     fun init() {
         server = Secret.get("vwserver").orEmpty()
         email = Secret.get("vwemail").orEmpty()
         connected = server.isNotEmpty() && Secret.has("vwrefresh") && Secret.has("vwkey")
+        runCatching { JSONArray(Secret.get("vwdirty") ?: "[]") }.getOrNull()?.let { a -> for (i in 0 until a.length()) dirty.add(a.getString(i)) }
     }
 
     // --- crypto (Bitwarden EncString type 2: AES-256-CBC + HMAC-SHA256) ---
@@ -174,7 +178,7 @@ object Vaultwarden {
     }
 
     fun logout() {
-        for (k in listOf("vwserver", "vwemail", "vwrefresh", "vwkey")) Secret.put(k, null)
+        for (k in listOf("vwserver", "vwemail", "vwrefresh", "vwkey", "vwdirty")) Secret.put(k, null)
         server = ""; email = ""; connected = false; status = ""; dirty.clear()
     }
 
@@ -314,14 +318,15 @@ object Vaultwarden {
                 tok = token(srv)
                 userKey = Keys.of(Base64.decode(Secret.get("vwkey") ?: error("Not logged in"), Base64.DEFAULT))
                 remote = fetch(srv, tok, userKey!!)
-                // The same account twice on the server (same site and username): keep the newest, move the older ones to the trash.
-                val accountOf = { r: Remote -> Uri.parse(r.origin).host.orEmpty().lowercase().removePrefix("www.") + "\n" + r.username.lowercase() }
+                // The same account twice on the server (same site with its port, and username): keep the newest, move the older ones to the trash.
+                val accountOf = { r: Remote -> r.origin.substringAfter("://").lowercase().removePrefix("www.") + "\n" + r.username.lowercase() }
                 val dups = remote.filter { it.origin.isNotEmpty() && it.password.isNotEmpty() }.groupBy(accountOf).values.flatMap { g -> g.sortedByDescending { it.at }.drop(1) }
                 dups.forEach { runCatching { http("PUT", "$srv/api/ciphers/${it.id}/delete", "{}", bearer = tok) } }
                 remote = remote.filter { it !in dups }
             }.exceptionOrNull()?.message
             post {
                 if (err != null) { busy = false; status = err; done(err); return@post }
+                val sent = synchronized(dirty) { dirty.toSet() }
                 Vault.dedupe() // runs before the read below: the vault works through its jobs in order
                 Vault.all().accept({ local ->
                     val mine = local.orEmpty()
@@ -363,7 +368,7 @@ object Vaultwarden {
                                 toUpdate.forEach { (r, l) -> update(srv, tok, r, l); pushed++ }
                                 totpUpdate.forEach { (r, e) -> putTotp(srv, tok, r, e); pushed++ }
                                 totpCreate.forEach { createTotp(srv, tok, userKey!!, it); pushed++ }
-                                dirty.clear(); lastSync = System.currentTimeMillis()
+                                dirty.removeAll(sent); saveDirty(); lastSync = System.currentTimeMillis()
                                 "Synced: $pulled from the server, $pushed sent"
                             }.getOrElse { it.message ?: "Sync failed" }
                             post { busy = false; status = msg; done(msg) }
@@ -378,6 +383,7 @@ object Vaultwarden {
     fun changed(origin: String, username: String) {
         if (!connected) return
         dirty.add("$origin|$username")
+        saveDirty()
         main.removeCallbacks(auto)
         main.postDelayed(auto, 3000)
     }

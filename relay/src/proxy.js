@@ -18,7 +18,7 @@ const stats = {
 const HOP = new Set(['proxy-authorization', 'proxy-connection', 'proxy-authenticate', 'connection', 'keep-alive',
   'te', 'trailer', 'transfer-encoding', 'upgrade']);
 
-function clientIp(sock) { return (sock && sock.remoteAddress) || '?'; }
+const clientIp = require('./edge').addressOf;
 
 // The proxy login. The user name is "lodica", or "lodica+ads-<strength>" to have ad and tracker hosts refused (see adblock.js).
 function authOf(req) {
@@ -177,7 +177,13 @@ async function onRequest(req, res) {
       const rh = filterHeaders(ur.rawHeaders);
       const out = [];
       for (const [k, v] of rh) out.push(k, v);
-      res.writeHead(ur.statusCode, ur.statusMessage, out);
+      // Node refuses some status lines and headers that a hostile server can send. This runs in an event, so a throw would end the process.
+      try { res.writeHead(ur.statusCode, ur.statusMessage, out); } catch {
+        res.statusMessage = ''; // the refused text would make the error reply throw as well
+        ur.on('error', () => {});
+        stats.httpFail++; up.destroy();
+        return deny(502, 'Bad upstream response');
+      }
       ur.on('data', (c) => { stats.bytesDown += c.length; });
       ur.pipe(res);
       ur.on('error', () => res.destroy());

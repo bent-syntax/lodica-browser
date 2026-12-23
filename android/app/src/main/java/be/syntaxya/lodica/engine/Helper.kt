@@ -84,7 +84,7 @@ object Helper {
         val msg = try { JSONObject().put("type", "config").put("enabled", on).put("auth", if (on) Relay.proxyAuth else "")
                 .put("direct", JSONArray(Prefs.direct.toList()))
                 .put("lite", JSONArray(Prefs.lite.toList()))
-                .put("page", JSONObject().put("cookies", Prefs.cookieReject).put("msLogin", Prefs.smartschoolMs).put("dark", Prefs.darkMode == DarkMode.FORCED)
+                .put("page", JSONObject().put("route", Relay.available && Prefs.routeVps).put("cookies", Prefs.cookieReject).put("msLogin", Prefs.smartschoolMs).put("dark", Prefs.darkMode == DarkMode.FORCED)
                     .put("scheme", when (Prefs.darkMode) {
                         DarkMode.LIGHT -> "light"
                         DarkMode.FORCED -> "dark"
@@ -150,6 +150,11 @@ object Helper {
         s.webExtensionController.setMessageDelegate(e, Content(tab), APP)
     }
 
+    /** The frames of the tab's own site. Embedded frames of other sites (ads) get no codes or personal details. */
+    private fun own(tab: Tab): List<Frame> = frames[tab].orEmpty().filter {
+        it.port.sender.isTopLevel || Relay.baseDomain(Uri.parse(it.port.sender.url).host.orEmpty()) == Relay.baseDomain(tab.host)
+    }
+
     /**
      * Creates a hidden alias for the tab's site and asks the page to fill it.
      * Frames with a focused email field get it first, otherwise every connected frame does.
@@ -158,7 +163,7 @@ object Helper {
     fun fill(tab: Tab): Boolean {
         if (!Relay.available) return false
         val list = frames[tab]?.takeIf { it.isNotEmpty() } ?: return false
-        val targets = list.filter { it.focus }.ifEmpty { list }
+        val targets = list.filter { it.focus }.ifEmpty { own(tab) }.ifEmpty { return false }
         pending.remove(tab)?.let { if (!it.ok && it.fresh) Relay.forget(it.alias) }
         val before = Relay.aliases.size
         val alias = Relay.newAlias(tab.host.ifBlank { "site" })
@@ -173,7 +178,7 @@ object Helper {
     /** Fills a sign-up form with the details saved in Settings (no hidden-email alias, no random identity). */
     fun fillSaved(tab: Tab): Boolean {
         val list = frames[tab]?.takeIf { it.isNotEmpty() } ?: return false
-        val targets = list.filter { it.focus }.ifEmpty { list }
+        val targets = list.filter { it.focus }.ifEmpty { own(tab) }.ifEmpty { return false }
         val p = Profile.values
         val email = p["email"].orEmpty()
         if (email.isBlank()) return false
@@ -213,15 +218,18 @@ object Helper {
 
     /**
      * Fills a one-time code from mail sent to [alias] into the tab that used it,
-     * else into an open tab on the same site.
+     * else into an open tab on the same site. [from] is the sender of the mail.
      */
-    fun code(alias: Alias, value: String) {
+    fun code(alias: Alias, value: String, from: String) {
         val site = alias.site
         fun same(t: Tab) = t.host.isNotEmpty() && (t.host == site || t.host.endsWith(".$site") || site.endsWith(".${t.host}"))
         if (!alias.own.isNullOrEmpty()) {
             val cur = TabManager.current?.takeIf { !it.private && frames[it] != null } ?: return
+            // A code from the user's own mailbox can be for any site: only a page of the site that sent the mail gets it.
+            val sender = Relay.baseDomain(from.substringAfterLast('@', "").trimEnd('>', ' '))
+            if (sender.isEmpty() || sender != Relay.baseDomain(cur.host)) return
             val msg = JSONObject().put("type", "code").put("value", value)
-            for (f in frames[cur].orEmpty()) f.port.postMessage(msg)
+            for (f in own(cur)) f.port.postMessage(msg)
             return
         }
         val tab = owners[alias.address]?.get()?.takeIf { frames[it] != null }
@@ -229,7 +237,7 @@ object Helper {
             ?: TabManager.tabs.firstOrNull { frames[it] != null && same(it) }
             ?: return
         val msg = JSONObject().put("type", "code").put("value", value)
-        for (f in frames[tab].orEmpty()) f.port.postMessage(msg)
+        for (f in own(tab)) f.port.postMessage(msg)
     }
 
     /** A verification-code field got focus on [host]: answer with the current authenticator code saved for that site. */
@@ -248,7 +256,7 @@ object Helper {
                 if (all.isNullOrEmpty()) return@accept
                 Ui.totpAsk = Ui.TotpAsk(host, all) { pick ->
                     if (pick == null) Prefs.setTotpSkip(host, true)
-                    else Vault.totpSetHost(pick.id, Relay.baseDomain(host)).accept({ send(pick.copy(host = host)) }, { })
+                    else Vault.totpSetHost(pick.id, host.removePrefix("www.")).accept({ send(pick.copy(host = host)) }, { })
                 }
             }, { })
         }, { })
@@ -281,6 +289,7 @@ object Helper {
     }
 
     private fun signedIn(tab: Tab, host: String) {
+        if (tab.private) return // the list is saved
         Prefs.addDirect(listOf(host, tab.host).filter { it.isNotBlank() }.map { Relay.baseDomain(it) })
     }
 
@@ -288,13 +297,20 @@ object Helper {
     private val autoLoginHost = Regex("(^|\\.)pelckmansportaal\\.be$", RegexOption.IGNORE_CASE)
     private val autoTried = HashSet<String>()
 
-    private fun autoLogin(tab: Tab, frame: Frame, host: String) {
-        if (tab.private || !autoTried.add(System.identityHashCode(tab).toString() + host)) return
-        val auto = autoLoginHost.containsMatchIn(host)
-        val base = Relay.baseDomain(host)
+    private fun autoLogin(tab: Tab, frame: Frame) {
+        val at = Uri.parse(frame.port.sender.url)
+        val host = at.host.orEmpty().removePrefix("www.")
+        // Only the site itself gets a saved login: not an embedded frame of another site, not a neighbour on the same hosting domain.
+        if (tab.private || host.isEmpty() || (!frame.port.sender.isTopLevel && host != tab.host)) return
+        if (!autoTried.add(System.identityHashCode(tab).toString() + host)) return
+        val auto = at.scheme == "https" && autoLoginHost.containsMatchIn(host)
+        fun same(origin: String): Boolean {
+            val o = Uri.parse(origin)
+            return o.host.orEmpty().removePrefix("www.") == host && o.port == at.port && (o.scheme == at.scheme || at.scheme == "https")
+        }
         Vault.all().then<Unit>({ list ->
             // Other sites: fill only, and only when exactly one login is saved for the site.
-            val hits = list?.filter { (Relay.baseDomain(Uri.parse(it.origin).host ?: "") == base) } ?: emptyList()
+            val hits = list?.filter { same(it.origin) } ?: emptyList()
             val e = if (auto) list?.firstOrNull { autoLoginHost.containsMatchIn(Uri.parse(it.origin).host ?: "") } else hits.singleOrNull()
             if (e != null) frame.port.postMessage(JSONObject().put("type", "autologin").put("value", e.username).put("pass", e.password).put("submit", auto))
             GeckoResult.fromValue(Unit)
@@ -487,7 +503,7 @@ object Helper {
                         "focus" -> { frame.form = true; frame.focus = m.optBoolean("on"); frame.signup = m.optBoolean("signup"); sync(tab) }
                         "shop" -> searchBase?.let { b -> android.os.Handler(android.os.Looper.getMainLooper()).post { TabManager.load(b + "search.html?c=shop&q=" + java.net.URLEncoder.encode(m.optString("q"), "UTF-8"), tab) } }
                         "filled" -> filled(port, m.optBoolean("ok"))
-                        "login" -> { signedIn(tab, m.optString("host")); autoLogin(tab, frame, m.optString("host")) }
+                        "login" -> { signedIn(tab, m.optString("host")); autoLogin(tab, frame) }
                         "user" -> remember(tab, m.optString("host"), m.optString("value"))
                         "creds" -> if (fromFrame(port, m)) creds(tab, m)
                         "signed" -> if (fromFrame(port, m)) signed(tab, m)

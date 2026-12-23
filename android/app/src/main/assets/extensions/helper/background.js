@@ -57,6 +57,8 @@ let gotConfig = false;
 let ready;
 const configured = new Promise((resolve) => { ready = resolve; });
 setTimeout(() => ready(), 2000); // never hold page loads hostage to a missing app
+// Routing was off last time: do not hold the first page for the config. Whichever answers first wins.
+const routed = Promise.race([configured, browser.storage.local.get("page").then((s) => (s.page && s.page.route === false ? undefined : configured), () => configured)]);
 
 function isPrivateHost(h) {
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true;
@@ -97,7 +99,7 @@ function decide(details) {
 }
 
 async function routeRequest(details) {
-  if (!cfg.enabled) await configured;
+  if (!cfg.enabled) await routed;
   return decide(details);
 }
 const PROXY_FILTER = { urls: ["<all_urls>"] };
@@ -158,13 +160,15 @@ function stripYoutubeAds(details) {
   const dec = new TextDecoder("utf-8");
   const enc = new TextEncoder();
   let text = "";
-  filter.ondata = (ev) => { text += dec.decode(ev.data, { stream: true }); };
-  filter.onstop = () => {
-    text += dec.decode();
-    for (const [re, to] of YT_RENAME) text = text.replace(re, to);
-    filter.write(enc.encode(text));
-    filter.close();
+  const rename = (t) => { for (const [re, to] of YT_RENAME) t = t.replace(re, to); return t; };
+  // Pass the page on while it downloads. The last 13 characters wait: the longest key, "adPlacements" with its quotes, is 14.
+  filter.ondata = (ev) => {
+    text = rename(text + dec.decode(ev.data, { stream: true }));
+    let cut = text.length - 13;
+    if (cut > 0 && (text.charCodeAt(cut) & 0xfc00) === 0xdc00) cut--; // keep surrogate pairs whole
+    if (cut > 0) { filter.write(enc.encode(text.slice(0, cut))); text = text.slice(cut); }
   };
+  filter.onstop = () => { filter.write(enc.encode(rename(text + dec.decode()))); filter.close(); };
   filter.onerror = () => { try { filter.disconnect(); } catch (e) { /* closed */ } };
   return {};
 }
@@ -329,6 +333,9 @@ function connect() {
         const bs = browser.browserSettings && browser.browserSettings.overrideContentColorScheme;
         if (bs) { if (msg.page.scheme === "dark" || msg.page.scheme === "light") bs.set({ value: msg.page.scheme }); else bs.clear({}); }
       } catch (e) {}
+    } else if (msg && msg.type === "config" && !msg.page) {
+      // The warm-up message has no options, so it must not wipe the live config (routing, dns, colours).
+      cfg.ai = !!msg.ai; cfg.aiAlways = !!msg.aiAlways;
     } else if (msg && msg.type === "config") {
       // The small first config has no page options. Keep asking until the full one arrives.
       gotConfig = !!msg.page;

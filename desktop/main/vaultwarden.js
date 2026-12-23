@@ -123,8 +123,8 @@ function create(vault, fetchFn = (...a) => fetch(...a), totp = null) {
       const uk = keysOf(Buffer.from(store.loadSecret("vwkey", ""), "base64"));
       let all = await fetchAll(tok, uk);
       let remote = all.filter((r) => r.origin && r.pass); // logins with an address and a password; the rest only carries authenticator keys
-      // The same account twice (same site and username): keep the newest, trash the older server copies and drop older local ones.
-      const acct = (o, u) => { let h = ""; try { h = new URL(o).hostname.toLowerCase().replace(/^www\./, ""); } catch { h = o; } return h + "\n" + String(u || "").toLowerCase(); };
+      // The same login twice (same site with its port, and username): keep the newest, trash the older server copies and drop older local ones.
+      const acct = (o, u) => { let h = ""; try { h = new URL(o).host.toLowerCase().replace(/^www\./, ""); } catch { h = o; } return h + "\n" + String(u || "").toLowerCase(); };
       const keep = new Map();
       for (const r of remote.slice().sort((x, y) => y.at - x.at)) { const k = acct(r.origin, r.user); if (keep.has(k)) { await call("PUT", server + "/api/ciphers/" + r.id + "/delete", { body: {}, bearer: tok }).catch(() => {}); } else keep.set(k, r); }
       remote = [...keep.values()];

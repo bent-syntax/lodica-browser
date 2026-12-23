@@ -68,7 +68,7 @@ const SNAPSHOT = `(() => {
   const els = all.slice(0, 140).map((x) => x.e);
   window.__lodicaAgent = els;
   const lines = els.map((e, i) => {
-    const t = (e.getAttribute("aria-label") || e.innerText || e.value || e.placeholder || e.title || e.alt || "").replace(/\\s+/g, " ").trim().slice(0, 80);
+    const t = (e.getAttribute("aria-label") || e.innerText || (e.type === "password" ? "" : e.value) || e.placeholder || e.title || e.alt || "").replace(/\\s+/g, " ").trim().slice(0, 80);
     const kind = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? ":" + e.type : "") + (e.ownerDocument !== document ? " (frame)" : "");
     return "[" + i + "] " + kind + (t ? " " + JSON.stringify(t) : "");
   });
@@ -173,7 +173,7 @@ async function start(goal, deps) {
           page = "URL: " + s.url + "\nTitle: " + s.title + "\nElements:\n" + s.els + "\n\nPage text:\n" + s.text;
         } catch { page = "The page could not be read."; }
       }
-      const tabList = tabs.open().map((t, i) => i + ": " + (t.title || t.url || "New tab").slice(0, 60) + (t === tabs.current() && !target ? " (current)" : "")).join("\n")
+      const tabList = tabs.open().filter(t => !t.private).map((t, i) => i + ": " + (t.title || t.url || "New tab").slice(0, 60) + (t === tabs.current() && !target ? " (current)" : "")).join("\n")
         + (pops.length ? "\nPopup windows:\n" + pops.map((w, i) => i + ": " + (w.getTitle() || w.webContents.getURL()).slice(0, 60) + (w.webContents === target ? " (controlled)" : "")).join("\n") : "");
       turns.push({ role: "user", content: "Goal: " + goal + "\n\nOpen tabs:\n" + tabList + "\n\n<page>\n" + page.slice(0, 7000) + "\n</page>\n\nStep " + step + " of " + MAX_STEPS + ". Reply with one JSON action." });
       const reply = await ai.complete(turns.slice(-7), system);
@@ -191,7 +191,7 @@ async function start(goal, deps) {
         const id = typeof act.id === "number" || (typeof act.id === "string" && /^\d+$/.test(act.id)) ? Number(act.id) : NaN;
         if (!wc || wc.isDestroyed() || !Number.isInteger(id) || id < 0) result = "no such element";
         else {
-          const label = String(await wc.executeJavaScript(`(() => { const e = (window.__lodicaAgent || [])[${id}]; return e ? (e.getAttribute("aria-label") || e.innerText || e.value || e.title || "") : ""; })()`, true)).slice(0, 80);
+          const label = String(await wc.executeJavaScript(`(() => { const e = (window.__lodicaAgent || [])[${id}]; return e ? (e.getAttribute("aria-label") || e.innerText || (e.type === "password" ? "" : e.value) || e.title || "") : ""; })()`, true)).slice(0, 80);
           const typed = String(act.text || "").slice(0, 500), name = label.trim() || (act.action === "click" ? "element " : "field ") + id;
           const verdict = decide(mode, act.action, label, approved);
           if (verdict === "deny") result = "refused: this is the read-only level, you cannot click or type";
@@ -220,7 +220,7 @@ async function start(goal, deps) {
         if (wc && !wc.isDestroyed()) await wc.executeJavaScript(`window.scrollBy(0, ${act.dir === "up" ? -1 : 1} * innerHeight * 0.8)`, true).catch(() => {});
       } else if (act.action === "back") { say("Going back"); tabs.back(); }
       else if (act.action === "tab") {
-        const t = tabs.open()[Number(act.index)];
+        const t = tabs.open().filter(t => !t.private)[Number(act.index)];
         if (t) { say("Switching tab"); target = null; tabs.select(t.id); } else result = "no such tab";
       } else if (act.action === "popup") {
         const w = pops[Number(act.index)];

@@ -17,6 +17,9 @@ const YT_AD = /\/(pagead\/|api\/stats\/ads|get_midroll_|ptracking|youtubei\/v1\/
 const IP = /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])$/i;
 
 let blocker = null, deps = null, sessions = [];
+// While the first block list loads, page resources wait for it (at most LOAD_WAIT) instead of slipping through unblocked.
+const LOAD_WAIT = 1500;
+let loading = null;
 
 // Ad blocking runs in the browser (the Ghostery lists, strength by Settings) or on the Lodica server, which then refuses ad and tracker
 // domains for everything sent through it. Without a linked server it is always the browser. YouTube is handled in the browser either way.
@@ -118,6 +121,13 @@ function answered(cb) {
   return (r) => { if (done) return; done = true; clearTimeout(t); cb(r || {}); };
 }
 
+let bumpTimer = 0;
+/** The blocked counter is only a badge: at most one toolbar update per 250 ms, and only for the tab on screen. */
+function bump(tab) {
+  tab.blocked++;
+  if (!bumpTimer && tab === deps.tabs.current()) bumpTimer = setTimeout(() => { bumpTimer = 0; deps.tabs.refresh(); }, 250);
+}
+
 function onBeforeRequest(details, cb) {
   const tab = tabOf(details);
   const host = hostOf(details.url);
@@ -138,24 +148,25 @@ function onBeforeRequest(details, cb) {
   if (LITE_TYPES.has(details.resourceType) && prefs.isLite(page)) return cb({ cancel: true });
   if (details.resourceType === "mainFrame") return cb({});
   if (!prefs.isTrusted(page) && !prefs.isCompat(page) && YT_HOST.test(host) && YT_AD.test(details.url)) {
-    if (tab) { tab.blocked++; deps.tabs.pushTab(tab); }
+    if (tab) bump(tab);
     return cb({ cancel: true });
   }
   if (liteAds()) {
     if (!hostSet || prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
     // A site's own hosts stay reachable when it is itself on the list (you opened it on purpose).
     if (!hostBlocked(host) || hostBlocked(page)) return cb({});
-    if (tab) { tab.blocked++; deps.tabs.pushTab(tab); }
+    if (tab) bump(tab);
     if (!tab?.private) deps.meter.blocked(host);
     return cb({ cancel: true });
   }
-  if (!blocker || fast() || serverAds()) return cb({});
+  if (fast() || serverAds()) return cb({});
   if (prefs.isTrusted(page) || prefs.isCompat(page) || (tab?.noBlock && tab.noBlock === page)) return cb({});
+  if (!blocker) return loading ? loading.then(() => onBeforeRequest(details, cb)) : cb({});
   const reply = answered(cb);
   try {
     blocker.onBeforeRequest(details, r => {
       if (r && (r.cancel || r.redirectURL)) {
-        if (tab) { tab.blocked++; deps.tabs.pushTab(tab); }
+        if (tab) bump(tab);
         if (!tab?.private) deps.meter.blocked(host);
       }
       reply(r);
@@ -228,7 +239,8 @@ function init(d) {
   sessions = d.sessions;
   for (const ses of sessions) {
     ses.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, onBeforeRequest);
-    ses.webRequest.onHeadersReceived({ urls: ["<all_urls>"] }, onHeadersReceived);
+    // Only documents matter here (PDF view, Ghostery's CSP rules); every other response would wait for this process for nothing.
+    ses.webRequest.onHeadersReceived({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, onHeadersReceived);
     ses.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, onBeforeSendHeaders);
     ses.webRequest.onCompleted({ urls: ["<all_urls>"] }, onCompleted);
   }
@@ -267,7 +279,7 @@ function init(d) {
   checkServer();
 }
 
-// The cached list is reused for a day; after that it is fetched again. A failed fetch keeps the cached copy.
+// The cached list always works at once. When it is over a day old, a fresh one replaces it after its download; a failed download keeps the cached one.
 function loadBlocker() {
   const lv = level(), file = path.join(app.getPath("userData"), lv === "standard" ? "ghostery.bin" : "ghostery-" + lv + ".bin");
   const build = lv === "light" ? ElectronBlocker.fromPrebuiltAdsOnly : lv === "strict" ? ElectronBlocker.fromPrebuiltFull : ElectronBlocker.fromPrebuiltAdsAndTracking;
@@ -277,10 +289,11 @@ function loadBlocker() {
     read: fresh ? () => Promise.reject(new Error("stale")) : fs.promises.readFile,
     write: fs.promises.writeFile,
   });
-  const apply = b => { if (level() === lv) blocker = b; };
-  (stale() ? make(true).catch(() => make(false)) : make(false))
-    .then(apply)
-    .catch(e => console.error("ghostery load failed:", e.message));
+  const apply = b => { if (level() === lv && !liteAds()) blocker = b; };
+  const first = make(false).then(apply);
+  first.then(() => stale() && make(true).then(apply)).catch(e => console.error("ghostery load failed:", e.message));
+  const wait = Promise.race([first.catch(() => {}), new Promise(r => setTimeout(r, LOAD_WAIT))]).then(() => { if (loading === wait) loading = null; });
+  loading = wait;
 }
 
 module.exports = { init, VERSION, applyProxy, get loaded() { return !!blocker || !!hostSet; } };

@@ -47,8 +47,8 @@ object TestSession {
     private fun backup(ctx: Context) {
         val a = JSONArray()
         for ((k, v) in prefs(ctx).all) {
-            val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> continue }
-            a.put(JSONObject().put("k", k).put("t", t).put("v", v.toString()))
+            val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; is Set<*> -> "set"; else -> continue }
+            a.put(JSONObject().put("k", k).put("t", t).put("v", if (v is Set<*>) JSONArray(v.toList()).toString() else v.toString()))
         }
         store(ctx).edit().putString("all", a.toString()).commit()
     }
@@ -61,7 +61,9 @@ object TestSession {
             val o = a.getJSONObject(i); val k = o.getString("k"); val v = o.getString("v")
             when (o.getString("t")) {
                 "b" -> e.putBoolean(k, v.toBoolean()); "i" -> e.putInt(k, v.toInt()); "l" -> e.putLong(k, v.toLong())
-                "f" -> e.putFloat(k, v.toFloat()); else -> e.putString(k, v)
+                "f" -> e.putFloat(k, v.toFloat())
+                "set" -> e.putStringSet(k, JSONArray(v).let { s -> (0 until s.length()).map { s.getString(it) }.toSet() })
+                else -> e.putString(k, v)
             }
         }
         e.commit()

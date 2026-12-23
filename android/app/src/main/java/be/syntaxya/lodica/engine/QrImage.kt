@@ -13,6 +13,16 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 
+/** Decodes a picture from someone else at no more than about [max] pixels a side, so a small file with a huge picture cannot fill the memory. */
+internal fun decodeCapped(bytes: ByteArray, max: Int = 2048): Bitmap? {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    if (o.outWidth <= 0 || o.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(o.outWidth, o.outHeight) / sample > max) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
 /** Reads the text of a QR code out of an image (for example a screenshot of an export code). */
 object QrImage {
     fun decode(ctx: Context, uri: Uri): String? = runCatching {
