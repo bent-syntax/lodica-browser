@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, "..");
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "lodica-s-"));
 const PORT = 9334;
 const bin = process.env.ELECTRON_BIN || path.join(ROOT, "node_modules", "electron", "dist", "electron");
-const app = spawn(bin, [ROOT, "--no-sandbox", "--remote-debugging-port=" + PORT, "--user-data-dir=" + data], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "" }, stdio: "ignore" });
+const app = spawn(bin, [ROOT, "--no-sandbox", "--remote-debugging-port=" + PORT, "--user-data-dir=" + data], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "", XDG_CONFIG_HOME: data }, stdio: "ignore" });
 const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json());
 async function cdp(t, method, params = {}) {
   const ws = new WebSocket(t.webSocketDebuggerUrl);
@@ -33,7 +33,7 @@ app.on("exit", () => {});
   await sleep(2000);
   if (!tab || !ui) return;
   check("ui has navigator.serial", await ev(ui, "'serial' in navigator") === true);
-  const ts = await ev(ui, "typeof openSerial"); check("openSerial defined", ts === "function", String(ts));
+  let ts; for (let i = 0; i < 40 && ts !== "function"; i++) { ts = await ev(ui, "typeof openSerial"); if (ts !== "function") await sleep(500); } check("openSerial defined", ts === "function", String(ts));
   await ev(ui, "openSerial()");
   await sleep(500);
   check("sheet rendered", await ev(ui, "!!document.querySelector('.ser-log') && !!document.querySelector('.ser-bar select')"));

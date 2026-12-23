@@ -25,6 +25,8 @@ const rnd = n => crypto.randomInt(n);
 const pick = list => list[rnd(list.length)];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const web = o => /^https?:\/\//i.test(o || "");
+/** The origin of the frame that really sent a message; the page-supplied one is never trusted for saving logins. */
+const originOf = u => { try { return new URL(u).origin; } catch { return ""; } };
 const hostOf = u => { try { return new URL(u).hostname; } catch { return ""; } };
 
 /** 18 characters with at least one of each class, starting with a letter. */
@@ -337,26 +339,28 @@ async function onMessage(tab, frame, m) {
       break;
     case "user": if (m.value) users.set(tab, [Relay.baseDomain(m.host), String(m.value)]); break;
     case "creds": {
-      if (!m.pass || !web(m.origin) || tab.private) break;
-      const h = hostOf(m.origin);
+      const origin = originOf(frame.url);
+      if (!m.pass || !web(origin) || m.origin !== origin || tab.private) break;
+      const h = hostOf(origin);
       const known = users.get(tab);
       const user = String(m.user || "").trim() || (known && known[0] === Relay.baseDomain(h) ? known[1] : "");
       let saved = [];
-      try { saved = vault.find(m.origin); } catch {}
+      try { saved = vault.find(origin); } catch {}
       if (saved.some(x => x.user === user && x.pass === m.pass)) break; // already stored: nothing to ask
       const upd = saved.some(x => x.user === user);
       const ok = await ui.prompt({ title: `${upd ? "Update" : "Save"} password for ${h}?`, message: `Login: ${user || "(none)"}. Stored encrypted on this PC only.`, ok: upd ? "Update" : "Save", cancel: "Not now" });
-      if (ok) { vault.save(m.origin, user, m.pass); require("./vaultwarden").get().changed(); }
+      if (ok) { vault.save(origin, user, m.pass); require("./vaultwarden").get().changed(); }
       break;
     }
     case "signed": {
       const s = signups.get(tab);
-      if (!s || !m.pass || tab.private || !web(m.origin)) break;
-      const key = m.origin + "\n" + m.pass;
+      const origin = originOf(frame.url);
+      if (!s || !m.pass || tab.private || !web(origin) || m.origin !== origin) break;
+      const key = origin + "\n" + m.pass;
       if (key === s.saved) break;
-      vault.save(m.origin, s.alias.address, m.pass); require("./vaultwarden").get().changed();
+      vault.save(origin, s.alias.address, m.pass); require("./vaultwarden").get().changed();
       s.saved = key;
-      ui.toast("Login saved for " + hostOf(m.origin));
+      ui.toast("Login saved for " + hostOf(origin));
       break;
     }
     case "email": {

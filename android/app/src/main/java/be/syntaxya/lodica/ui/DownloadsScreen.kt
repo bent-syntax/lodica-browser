@@ -104,6 +104,7 @@ fun DownloadsScreen() {
                     androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.name, color = Mist, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val priv = if (d.private) " · Private" else ""
                         when (d.status) {
                             Dl.ACTIVE -> {
                                 if (d.total > 0) LinearProgressIndicator(
@@ -112,15 +113,15 @@ fun DownloadsScreen() {
                                 ) else LinearProgressIndicator(color = Amber, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 12.dp))
                                 val got = Formatter.formatShortFileSize(ctx, d.received)
                                 Text(
-                                    (if (d.total > 0) "$got of ${Formatter.formatShortFileSize(ctx, d.total)}" else "$got downloaded") + (if (d.paused) " · Paused" else ""),
+                                    (if (d.total > 0) "$got of ${Formatter.formatShortFileSize(ctx, d.total)}" else "$got downloaded") + (if (d.paused) " · Paused" else "") + priv,
                                     color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                             Dl.DONE -> Text(
-                                (if (d.received > 0) Formatter.formatShortFileSize(ctx, d.received) + " · " else "") + DateUtils.getRelativeTimeSpanString(d.at),
+                                (if (d.received > 0) Formatter.formatShortFileSize(ctx, d.received) + " · " else "") + DateUtils.getRelativeTimeSpanString(d.at) + priv,
                                 color = Muted, fontSize = 12.sp,
                             )
-                            else -> Text("Failed · " + DateUtils.getRelativeTimeSpanString(d.at), color = Coral, fontSize = 12.sp)
+                            else -> Text("Failed · " + DateUtils.getRelativeTimeSpanString(d.at) + priv, color = Coral, fontSize = 12.sp)
                         }
                     }
                     if (d.status == Dl.ACTIVE && d.total > 0) Text(

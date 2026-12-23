@@ -25,6 +25,8 @@ import java.util.concurrent.Executors
 data class Dl(
     val id: Long, val name: String, val mime: String, val total: Long, val received: Long,
     val status: Int, val at: Long, val uri: String? = null, val paused: Boolean = false,
+    /** Started in a private tab: shown until the app closes, never saved to disk. */
+    val private: Boolean = false,
 ) {
     companion object { const val ACTIVE = 0; const val DONE = 1; const val FAILED = 2 }
 }
@@ -55,7 +57,7 @@ object Downloads {
 
     private fun persist(ctx: Context) {
         val arr = JSONArray()
-        items.filter { it.status != Dl.ACTIVE }.take(100).forEach {
+        items.filter { it.status != Dl.ACTIVE && !it.private }.take(100).forEach {
             arr.put(JSONObject().put("id", it.id).put("name", it.name).put("mime", it.mime).put("total", it.total)
                 .put("received", it.received).put("status", it.status).put("at", it.at).put("uri", it.uri ?: ""))
         }
@@ -147,7 +149,7 @@ object Downloads {
         val ranges = header(response, "Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
         val app = ctx.applicationContext
         val total = header(response, "Content-Length")?.trim()?.toLongOrNull() ?: -1L
-        write(app, name, type, total, body, if (ranges) Resume(Engine.runtime(app), response.uri, private) else null)
+        write(app, name, type, total, body, if (ranges) Resume(Engine.runtime(app), response.uri, private) else null, private)
     }
 
     /** What is needed to ask the server for the rest of a file after the connection drops. */
@@ -203,12 +205,12 @@ object Downloads {
         )
     }
 
-    private fun write(ctx: Context, name: String, type: String?, total: Long, body: InputStream, resume: Resume?) {
+    private fun write(ctx: Context, name: String, type: String?, total: Long, body: InputStream, resume: Resume?, private: Boolean) {
         toast(ctx, "Downloading $name")
         val id = synchronized(this) { nextId++ }
         val mimeGuess = type?.takeIf { it.lowercase() !in generic }
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext(name)) ?: "application/octet-stream"
-        main.post { load(ctx); items.add(0, Dl(id, name, mimeGuess, total, 0, Dl.ACTIVE, System.currentTimeMillis())); be.syntaxya.lodica.ui.Ui.dlAnim = ((be.syntaxya.lodica.ui.Ui.dlAnim?.first ?: 0) + 1) to total }
+        main.post { load(ctx); items.add(0, Dl(id, name, mimeGuess, total, 0, Dl.ACTIVE, System.currentTimeMillis(), private = private)); be.syntaxya.lodica.ui.Ui.dlAnim = ((be.syntaxya.lodica.ui.Ui.dlAnim?.first ?: 0) + 1) to total }
         val tick: (Long) -> Unit = { n -> update(ctx, id) { it.copy(received = n) } }
         var savedUri: String? = null
         var partial: (() -> Unit)? = null

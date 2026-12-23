@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const { cfg } = require('./config');
 
 const FILE = path.join(cfg.dataDir, 'notebook.json');
-const TEXT_MAX = 100000;
+const TEXT_MAX = 100000; // a JSON body can need 6 bytes per character (\uXXXX)
 const NOTES_MAX = 100;
 let notes = null;
 
@@ -54,7 +54,7 @@ async function get(req, res, h) {
 
 async function put(req, res, h) {
   let b;
-  try { b = JSON.parse((await h.readBody(req, TEXT_MAX * 4 + 4096)).toString('utf8')); }
+  try { b = JSON.parse((await h.readBody(req, TEXT_MAX * 6 + 4096)).toString('utf8')); }
   catch (e) { return h.sendText(req, res, e.status || 400, 'bad body', { Connection: 'close' }); }
   if (!b || typeof b.text !== 'string' || b.text.length > TEXT_MAX) return h.sendText(req, res, 400, 'bad note');
   const all = await load();

@@ -92,7 +92,7 @@ server.listen(0, '127.0.0.1', async () => {
     assert.strictEqual((await call(port, 'POST', '/api/chat/group', { room: P, name: 'Ann', id: ID.Ann, password: 'x' })).status, 400);
 
     // A group that already holds open messages cannot be taken over, and open groups stay open.
-    await call(port, 'POST', '/api/chat', { name: 'Dee', text: 'open hello', room: 'grp:open' });
+    await call(port, 'POST', '/api/chat', { name: 'Dee', id: ID.Dee, text: 'open hello', room: 'grp:open' });
     assert.strictEqual((await call(port, 'POST', '/api/chat/group', { room: 'grp:open', name: 'Ann', id: ID.Ann, password: 'takeover' })).status, 409);
     assert.strictEqual((await call(port, 'GET', '/api/chat?room=grp:open')).json.messages.length, 1);
     // Leaving removes access; the owner stays.

@@ -18,7 +18,7 @@ class AgentStep(val kind: String, val text: String)
  * runs it and waits for the page to settle. Everything runs on the main thread with callbacks, so nothing blocks the UI.
  */
 object AiAgent {
-    private val RISKY = Regex("\\b(buy|pay|purchase|order|checkout|delete|remove|send|submit|confirm|subscribe|bestel|betaal|koop|verwijder|verstuur|bevestig)", RegexOption.IGNORE_CASE)
+    private val RISKY = Regex("\\b(buy|pay|purchase|order|check\\s?out|delete|remove(?!\\s+(?:all\\s+)?filters?\\b)|send|submit|confirm|subscribe|place|bestel|betaal|koop|afrekenen|verwijder|verstuur|bevestig|abonneer|acheter|payer|commander|supprimer|envoyer|confirmer|kaufen|bezahlen|bestellen|l[öo]schen|senden|absenden|bestätigen|comprar|pagar|pedir|eliminar|enviar|confirmar)", RegexOption.IGNORE_CASE)
 
     /** Permission levels, from the safest to the loosest. */
     val MODES = listOf("read", "plan", "edit", "auto")

@@ -3,7 +3,7 @@ const { cleanArt } = require('./faceart');
 // Same-server chat. Every client of a server holds the same token, so the server has one shared room.
 // Messages live in memory only (last 2000, 30 days) and are delivered in real time by long polling:
 //   GET  /api/chat?after=<id>&wait=<seconds>&room=<room>  -> { messages: [{id,name,text,at,room}], last }
-//   POST /api/chat  { name, text, room }                  -> the stored message
+//   POST /api/chat  { name, id, text, room }              -> the stored message; 409 when another device claimed the name
 //   GET  /api/chat/users?name=<me>                        -> {users: [{name, at}]}; a name given counts as presence
 //   POST /api/chat/read  { name, room, id }                -> this device read the room up to message id
 //   GET  /api/chat/reads?room=<room>                       -> {reads: {name: id}}; users also carry `os` and `online`
@@ -185,6 +185,7 @@ async function post(req, res, ip, h) {
   const room = cleanRoom(b?.room);
   if (badRoom(b?.room)) return h.sendText(req, res, 400, 'bad room');
   if (!canAccess(room, b?.name, b?.id)) return h.sendJson(req, res, 403, { error: 'locked' });
+  if (taken(name, b?.id)) return h.sendJson(req, res, 409, { error: 'name taken' });
   const msg = { id: ++seq, name, text, at: Date.now(), room };
   // A reaction is a short message that points at another message id; clients fold it into that message.
   if (Number.isInteger(b?.re) && b.re > 0 && [...text].length <= 8) msg.re = b.re;
@@ -242,6 +243,11 @@ const nkey = (n) => String(n || '').replace(/\s+/g, '_').toLowerCase();
 const verified = (name, id) => {
   const c = claims.get(nkey(name));
   return !!c && typeof id === 'string' && c.id === id;
+};
+/** True when another device holds [name], so [id] may not write under it. */
+const taken = (name, id) => {
+  const c = claims.get(nkey(name));
+  return !!c && c.id !== id;
 };
 function canAccess(room, name, id) {
   const g = room && groups.get(room);
@@ -374,6 +380,7 @@ async function read(req, res, h) {
   const room = cleanRoom(b?.room);
   if (!name || badRoom(b?.room)) return h.sendText(req, res, 400, 'bad name or room');
   if (!canAccess(room, name, b?.deviceId)) return h.sendJson(req, res, 403, { error: 'locked' }); // `id` here is the message id; the device id travels as deviceId
+  if (taken(name, b?.deviceId)) return h.sendJson(req, res, 409, { error: 'name taken' });
   if (!Number.isInteger(b?.id) || b.id < 0) return h.sendText(req, res, 400, 'bad id');
   b.id = Math.min(b.id, seq); // a client that outlived a relay restart still counts as having read everything
   touch(name);
@@ -395,6 +402,8 @@ async function face(req, res, h) {
   if (!name || !parts.length || parts.some(([k]) => typeof b[k] !== 'string')) return h.sendText(req, res, 400, 'bad name or art');
   const clean = parts.map(([k, map]) => [map, b[k] === '' ? '' : cleanArt(b[k]), b[k]]);
   if (clean.some(([, svg, raw]) => raw !== '' && !svg)) return h.sendText(req, res, 400, 'bad art');
+  // Apps up to 1.22.26 send no id here; require one once those are gone.
+  if (b.id !== undefined && taken(name, b.id)) return h.sendJson(req, res, 409, { error: 'name taken' });
   touch(name);
   for (const [map, svg] of clean) { if (svg) map.set(name, svg); else map.delete(name); }
   dirty();
@@ -422,9 +431,11 @@ async function postFile(req, res, ip, url, h) {
   const rawRoom = q.get('room') || '';
   const room = cleanRoom(rawRoom);
   if (!room && rawRoom) return h.sendText(req, res, 400, 'bad room');
+  const name = (q.get('from') || '').replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, NAME_MAX) || 'Anonymous';
+  // Apps up to 1.22.26 send no id here; require one once those are gone.
+  if (q.has('id') && taken(name, q.get('id'))) return h.sendText(req, res, 409, 'name taken', { Connection: 'close' });
   const r = await chatfile.put(req, q.get('name'));
   if (!r.file) return h.sendText(req, res, r.status, r.error, { Connection: 'close' });
-  const name = (q.get('from') || '').replace(/[\u0000-\u001f\u007f|]/g, ' ').trim().slice(0, NAME_MAX) || 'Anonymous';
   const dim = (k) => { const n = Number(q.get(k)); return Number.isInteger(n) && n > 0 && n <= 20000 ? n : 0; };
   const w = dim('w'); const hh = dim('h');
   const file = /^image\//.test(r.file.type) && w && hh ? { ...r.file, w, h: hh } : r.file;

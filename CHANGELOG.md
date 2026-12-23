@@ -2,6 +2,21 @@
 
 See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 
+## 1.22.27 (versionCode 327)
+
+- Desktop: Saved logins always belong to the site that sent them; a page can no longer name another site.
+- Desktop: Downloads from a private tab are marked Private in the list.
+- Desktop: Chat: nobody can write under a chat name that another device uses.
+- Desktop: Retrying a private download stays in the private session.
+- Desktop: A damaged settings file no longer breaks searching from the address bar or the Lite and Trust switches.
+- Desktop: The AI assistant no longer asks before clicking "Remove filter".
+- Relay: Long notes sync from every client, and the sign-in page says when it has to wait.
+- Android: Saved logins always belong to the site that sent them; a page can no longer name another site.
+- Android: Downloads from a private tab are marked Private in the list.
+- Android: Chat: nobody can write under a chat name that another device uses.
+- Android: Downloads from a private tab are not saved in the list after the app closes.
+- Android: The AI assistant also asks before risky clicks on French, German and Spanish pages, and no longer for "Remove filter".
+
 ## 1.22.26 (versionCode 326)
 
 - Desktop: Addresses on your Tailscale connect the VPN first, then load. Animals only earn while Lodica is open.

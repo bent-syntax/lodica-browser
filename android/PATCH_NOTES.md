@@ -1,3 +1,11 @@
+## 1.22.27
+
+- Saved logins always belong to the site that sent them; a page can no longer name another site.
+- Downloads from a private tab are marked Private in the list.
+- Chat: nobody can write under a chat name that another device uses.
+- Downloads from a private tab are not saved in the list after the app closes.
+- The AI assistant also asks before risky clicks on French, German and Spanish pages, and no longer for "Remove filter".
+
 ## 1.22.26
 
 - Desktop-only changes in this release.

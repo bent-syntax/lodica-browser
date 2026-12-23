@@ -24,12 +24,20 @@ async function start(){
   if(!r.ok){return put('<p class="bad">'+(r.status==429?'Too many requests, wait a minute.':'Request failed ('+r.status+').')+'</p><button id="go">Retry</button>')}
   const d=await r.json(),c=esc(d.code);
   put('<p>Your code</p><div class="code">'+c+'</div><p>On the server, run this command as the owner:</p><code class="cmd">sudo lodica-approve '+c+'</code><p id="st">Waiting for approval… (code valid 10 minutes)</p>');
-  const t=setInterval(async()=>{
-    try{const x=await (await fetch('/gate/state/'+c)).json();
-      if(x.state==='approved'){clearInterval(t);put('<p class="ok">Approved. This browser can now open the gated sites.</p>')}
-      else if(x.state==='expired'){clearInterval(t);put('<p class="bad">Code expired.</p><button id="go">New code</button>')}
-    }catch(e){}
-  },2500);
+  const st=t=>{document.getElementById('st').textContent=t};
+  const poll=async()=>{
+    let wait=2500;
+    try{const r=await fetch('/gate/state/'+c);
+      if(r.status===429){wait=(Number(r.headers.get('Retry-After'))||60)*1000;st('Too many requests. Checking again in '+Math.ceil(wait/60000)+' min.')}
+      else if(!r.ok){st('The server answered '+r.status+'. Trying again…')}
+      else{const x=await r.json();
+        if(x.state==='approved')return put('<p class="ok">Approved. This browser can now open the gated sites.</p>');
+        if(x.state==='expired')return put('<p class="bad">Code expired.</p><button id="go">New code</button>');
+        st('Waiting for approval… (code valid 10 minutes)')}
+    }catch(e){st('Cannot reach the server. Trying again…')}
+    setTimeout(poll,wait);
+  };
+  setTimeout(poll,2500);
 }
 s.addEventListener('click',e=>{if(e.target.id==='go')start()});
 </script></main></body></html>

@@ -378,7 +378,7 @@ object Room {
         if (now - artPostAt < 20_000) return
         artPostAt = now
         runCatching {
-            val b = JSONObject().put("name", me).put("art", art).put("hands", myHands(ctx)).put("bubble", myBubble(ctx)).toString().toByteArray()
+            val b = JSONObject().put("name", me).put("id", deviceId(ctx)).put("art", art).put("hands", myHands(ctx)).put("bubble", myBubble(ctx)).toString().toByteArray()
             val (code, _) = Relay.request("POST", "/api/chat/face", b, "application/json")
             if (code == 404) artNoRelayAt = now else if (code == 200) artSent = sent
         }
@@ -597,6 +597,7 @@ object Room {
             code == 200 -> 0 to null
             code == 429 -> 1 to "Slow down a little"
             code >= 500 || code == 408 -> 1 to "Server answered $code"
+            code == 409 -> 2 to "Message not sent: another device uses this chat name"
             code == 400 -> 2 to "Message not sent: this chat name is not valid"
             else -> 2 to "Server answered $code"
         }
@@ -665,13 +666,14 @@ object Room {
                     size > MAX_FILE -> "File is larger than 5 GB"
                     else -> {
                         main.post { uploading = 0 }
-                        val q = "?name=" + java.net.URLEncoder.encode(fname, "UTF-8") + "&from=" + java.net.URLEncoder.encode(from, "UTF-8") +
+                        val q = "?name=" + java.net.URLEncoder.encode(fname, "UTF-8") + "&from=" + java.net.URLEncoder.encode(from, "UTF-8") + "&id=" + deviceId(app) +
                             if (r.isEmpty()) "" else "&room=" + java.net.URLEncoder.encode(r, "UTF-8")
                         val input = cr.openInputStream(src)
                         if (input == null) "Can't read that file" else {
                             val (code, _) = input.use { Relay.uploadStream("/api/chat/file$q", it, size) { p -> main.post { uploading = p } } }
                             when (code) {
                                 200 -> null
+                                409 -> "Another device uses this chat name"
                                 415 -> "This file type is not allowed"
                                 413 -> "File is larger than 5 GB"
                                 507 -> "The chat file store is full, try later"

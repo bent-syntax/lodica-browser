@@ -13,7 +13,7 @@ const resuming = new Map(); // path -> record
 for (const d of items) if (d.state === "progressing") d.state = "interrupted";
 
 const persist = () => store.save("downloads", () => items.filter(d => !d.private), 800);
-const view = d => ({ id: d.id, name: d.name, url: d.url, state: d.state, received: d.received, total: d.total, path: d.path, time: d.time, paused: !!live.get(d.id)?.isPaused?.() });
+const view = d => ({ id: d.id, name: d.name, url: d.url, state: d.state, received: d.received, total: d.total, path: d.path, time: d.time, private: !!d.private, paused: !!live.get(d.id)?.isPaused?.() });
 const list = () => items.map(view);
 let pushTimer = null;
 function push(now) {
@@ -104,7 +104,8 @@ function resume(id) {
   if (d.state !== "interrupted" || !d.urlChain?.length) return false;
   resuming.set(d.path, d);
   try {
-    session.defaultSession.createInterruptedDownload({
+    // A private download goes on in the private session, never with the normal cookies.
+    (d.private ? session.fromPartition("lodica-private") : session.defaultSession).createInterruptedDownload({
       path: d.path, urlChain: d.urlChain, mimeType: d.mimeType || "", offset: d.received || 0,
       length: d.total || 0, lastModified: d.lastModified || "", eTag: d.eTag || "",
     });

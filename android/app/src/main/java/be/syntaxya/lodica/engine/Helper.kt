@@ -314,6 +314,10 @@ object Helper {
         return if (Relay.baseDomain(host) == site) user else ""
     }
 
+    /** True when the origin a message claims is the origin of the frame that sent it, so a page cannot save a login for another site. */
+    private fun fromFrame(port: WebExtension.Port, m: JSONObject): Boolean =
+        (port.sender.url + "/").startsWith(m.optString("origin") + "/")
+
     /** A login the page sent. Gecko only offers to save classic form posts, so offer it here too. */
     private fun creds(tab: Tab, m: JSONObject) {
         val origin = m.optString("origin")
@@ -485,8 +489,8 @@ object Helper {
                         "filled" -> filled(port, m.optBoolean("ok"))
                         "login" -> { signedIn(tab, m.optString("host")); autoLogin(tab, frame, m.optString("host")) }
                         "user" -> remember(tab, m.optString("host"), m.optString("value"))
-                        "creds" -> creds(tab, m)
-                        "signed" -> signed(tab, m)
+                        "creds" -> if (fromFrame(port, m)) creds(tab, m)
+                        "signed" -> if (fromFrame(port, m)) signed(tab, m)
                         "agent" -> AiAgent.onReply(tab, m.optString("value"))
                         "article" -> be.syntaxya.lodica.ui.Ui.reader = m.optString("title") to m.optString("text")
                         "data" -> if (!tab.private) Meter.used(m.optString("host"), m.optLong("used"))

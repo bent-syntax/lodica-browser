@@ -39,6 +39,8 @@ test('notebook put refuses a non-integer base and takes a 100000-char multibyte 
   assert.strictEqual(await run('{"text":"a","base":"0"}'), 400);
   assert.strictEqual(await run('{"text":"a","base":null}'), 400);
   assert.strictEqual(await run(JSON.stringify({ text: '€'.repeat(100000) })), 200);
+  const esc = await (async () => { let max = 0; await nb.put({ url: '/api/notebook' }, {}, { ...mk('{"text":"b"}').h, readBody: async (_q, m) => { max = m; return Buffer.from('{"text":"b"}'); } }); return max; })();
+  assert.ok(esc >= 600000, 'room for \\uXXXX escapes');
 });
 
 test('chat names lose "|" so post matches users, claim and read', async () => {
@@ -70,4 +72,26 @@ test('notebook put and create roll back when the disk write fails', async () => 
     await assert.rejects(nb.create({ url: '/api/notebook' }, {}, mk('{}').h), /disk full/);
   } finally { fsp.writeFile = real; }
   assert.strictEqual(await snap(), before);
+});
+
+test('a claimed chat name only accepts its own device', async () => {
+  chat.reset();
+  let s = 0;
+  const h = (body) => ({ readBody: async () => Buffer.from(JSON.stringify(body)), sendText: (_q, _r, st) => { s = st; }, sendJson: (_q, _r, st) => { s = st; } });
+  const post = async (b) => { await chat.post({}, {}, '7.7.7.7', h({ text: 'hi', ...b })); return s; };
+  const read = async (b) => { await chat.read({}, {}, h({ id: 0, ...b })); return s; };
+  const face = async (b) => { await chat.face({}, {}, h({ art: '', ...b })); return s; };
+  chat.claim({}, {}, new URL('http://x/?name=Bent&id=device-aaaa'), h());
+  assert.strictEqual(s, 200);
+  assert.strictEqual(await post({ name: 'bent' }), 409);
+  assert.strictEqual(await post({ name: 'Bent', id: 'device-bbbb' }), 409);
+  assert.strictEqual(await post({ name: 'Bent', id: 'device-aaaa' }), 200);
+  assert.strictEqual(await post({ name: 'Free' }), 200);
+  assert.strictEqual(await read({ name: 'Bent', deviceId: 'device-bbbb' }), 409);
+  assert.strictEqual(await read({ name: 'Bent', deviceId: 'device-aaaa' }), 200);
+  assert.strictEqual(await face({ name: 'Bent', id: 'device-bbbb' }), 409);
+  assert.strictEqual(await face({ name: 'Bent', id: 'device-aaaa' }), 200);
+  await chat.postFile({}, {}, '7.7.7.7', new URL('http://x/?name=a.txt&from=Bent&id=device-bbbb'), h());
+  assert.strictEqual(s, 409);
+  chat.reset();
 });

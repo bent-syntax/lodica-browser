@@ -43,6 +43,10 @@ const DEFAULTS = {
 const HOLIDAY_IDS = require("./holidays").HOLIDAYS.map(h => h.id);
 const events = new EventEmitter();
 const stored = store.load("prefs", {});
+/** A list pref must stay a list and an object pref an object; a pref without a default (null) takes anything. */
+const kind = v => (Array.isArray(v) ? "list" : v !== null && typeof v === "object" ? "object" : "plain");
+const fits = (key, v) => DEFAULTS[key] === null || kind(v) === kind(DEFAULTS[key]);
+for (const k of Object.keys(stored)) if (Object.hasOwn(DEFAULTS, k) && !fits(k, stored[k])) delete stored[k];
 const p = Object.assign({}, DEFAULTS, stored);
 // Device-gate enrollment was removed in 1.7.7: drop the old per-device token and host list.
 delete p.gatedHosts;
@@ -58,18 +62,18 @@ if (!["light", "system", "forced"].includes(p.darkMode)) p.darkMode = "system";
 if (p.tourDone === false && !("tourDone" in stored) && Object.keys(stored).length > 0) p.tourDone = true;
 try { require("fs").rmSync(require("path").join(require("electron").app.getPath("userData"), "deviceGate.bin"), { force: true }); } catch {}
 // An empty engine means "not chosen yet": Google.
-if (p.search && !ENGINES[p.search]) p.search = "";
-if (!ENGINES[p.searchFallback] || p.searchFallback === "LODICA") p.searchFallback = "GOOGLE";
-if (!AGENTS[p.userAgent]) p.userAgent = "DEFAULT";
-if (!LANGUAGES[p.language]) p.language = "EN";
+if (p.search && !Object.hasOwn(ENGINES, p.search)) p.search = "";
+if (!Object.hasOwn(ENGINES, p.searchFallback) || p.searchFallback === "LODICA") p.searchFallback = "GOOGLE";
+if (!Object.hasOwn(AGENTS, p.userAgent)) p.userAgent = "DEFAULT";
+if (!Object.hasOwn(LANGUAGES, p.language)) p.language = "EN";
 
 function persist() { store.save("prefs", () => p); }
 
 /** Sets one pref and tells listeners (net, helper, ui) about it. */
 function set(key, value) {
-  if (!(key in DEFAULTS)) return;
-  const table = { search: ENGINES, userAgent: AGENTS, language: LANGUAGES }[key];
-  if (table && value !== "" && !(value in table)) return;
+  if (!Object.hasOwn(DEFAULTS, key) || !fits(key, value)) return;
+  const table = { search: ENGINES, searchFallback: ENGINES, userAgent: AGENTS, language: LANGUAGES }[key];
+  if (table && value !== "" && !Object.hasOwn(table, value)) return;
   if (key === "darkMode" && !["light", "system", "forced"].includes(value)) return;
   // A holiday theme only applies once it has been claimed.
   if (key === "theme" && HOLIDAY_IDS.includes(value) && !p.claimedThemes.includes(value)) return;

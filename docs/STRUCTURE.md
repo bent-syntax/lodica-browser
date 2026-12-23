@@ -14,7 +14,7 @@ Where things live and what they do. Start here.
 | `docs/` | Images, logos, screenshots, theme plugin docs, this guide. |
 | `.github/workflows/` | CI, support builds, release. |
 | `CHANGELOG.md` | One section per version, newest first. |
-| `lodica_todo.md` | Old bug tracker. Bug tracking moved to the Google Tasks list "lodica". |
+| `docs/lodica_todo.md` | Old bug tracker. Bug tracking moved to the Google Tasks list "lodica". |
 | `README.md` | Project overview. |
 
 ## android/

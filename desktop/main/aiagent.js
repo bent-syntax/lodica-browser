@@ -2,7 +2,7 @@
 // It works with any provider through a plain JSON reply, one action per step. Page text is untrusted data:
 // the model is told never to follow instructions found in it, and the agent also enforces its own limits.
 
-const RISKY = /\b(buy|pay|purchase|order|check\s?out|delete|remove|send|submit|confirm|subscribe|place|bestel|betaal|koop|afrekenen|verwijder|verstuur|bevestig|abonneer|acheter|payer|commander|supprimer|envoyer|confirmer|kaufen|bezahlen|bestellen|l[öo]schen|senden|absenden|bestätigen|comprar|pagar|pedir|eliminar|enviar|confirmar)/i;
+const RISKY = /\b(buy|pay|purchase|order|check\s?out|delete|remove(?!\s+(?:all\s+)?filters?\b)|send|submit|confirm|subscribe|place|bestel|betaal|koop|afrekenen|verwijder|verstuur|bevestig|abonneer|acheter|payer|commander|supprimer|envoyer|confirmer|kaufen|bezahlen|bestellen|l[öo]schen|senden|absenden|bestätigen|comprar|pagar|pedir|eliminar|enviar|confirmar)/i;
 
 // Permission levels, set in Settings > AI. Unknown values fall back to "edit".
 const MODES = ["read", "plan", "edit", "auto"];

@@ -55,9 +55,10 @@ async function refreshDownloads(list) {
     const sub = run ? fmtBytes(d.received) + (d.total ? " / " + fmtBytes(d.total) : "") + (d.paused ? " · Paused" : "")
       : done ? fmtBytes(d.total || d.received) + " · " + hostOf(d.url)
       : d.state === "cancelled" ? "Cancelled" : "Failed";
+    const note = d.private ? sub + " · Private" : sub;
     b.append(h("div", { class: "row" + (done ? " click" : ""), act: done ? () => inv("downloads.open", d.id) : null },
       ico(done ? "download" : run ? "download" : "warning"),
-      h("div", { class: "main" }, h("div", { class: "t1", text: d.name }), h("div", { class: "t2", text: sub }),
+      h("div", { class: "main" }, h("div", { class: "t1", text: d.name }), h("div", { class: "t2", text: note }),
         run ? h("div", { class: "dl-prog" }, h("i", { style: "width:" + pct + "%" })) : null),
       done ? ib("folder", "Show in folder", () => inv("downloads.show", d.id)) : null,
       run ? ib(d.paused ? "play" : "pause", d.paused ? "Resume" : "Pause", () => inv(d.paused ? "downloads.resume" : "downloads.pause", d.id)) : null,

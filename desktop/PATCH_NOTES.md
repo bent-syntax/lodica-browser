@@ -1,3 +1,12 @@
+## 1.22.27
+
+- Saved logins always belong to the site that sent them; a page can no longer name another site.
+- Downloads from a private tab are marked Private in the list.
+- Chat: nobody can write under a chat name that another device uses.
+- Retrying a private download stays in the private session.
+- A damaged settings file no longer breaks searching from the address bar or the Lite and Trust switches.
+- The AI assistant no longer asks before clicking "Remove filter".
+
 ## 1.22.26
 
 - Addresses on your Tailscale connect the VPN first, then load. Animals only earn while Lodica is open.
