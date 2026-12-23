@@ -34,6 +34,8 @@ server.listen(0, '127.0.0.1', async () => {
     assert.ok(/^[0-9a-f]{12}$/.test(sid));
     // The list shows it; nothing to see before the first frame.
     assert.deepStrictEqual((await call(port, 'GET', '/api/live/list')).json.sessions.map((s) => [s.owner.name, s.url, s.viewers]), [['Ann', 'https://example.com/a', 0]]);
+    assert.strictEqual((await call(port, 'GET', '/api/live/list?dev=ann00001')).json.sessions.length, 0); // not your own share
+    assert.strictEqual((await call(port, 'GET', '/api/live/list?dev=bob00002')).json.sessions.length, 1);
     assert.strictEqual((await call(port, 'GET', `/api/live/frame?sid=${sid}`)).status, 204);
     // Only members send frames; a stranger is refused, a bad body is not a picture.
     assert.strictEqual((await call(port, 'PUT', `/api/live/frame?sid=${sid}&dev=bob00002`, null, jpeg(10))).status, 403);

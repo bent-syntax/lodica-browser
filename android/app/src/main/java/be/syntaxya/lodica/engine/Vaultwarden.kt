@@ -189,7 +189,7 @@ object Vaultwarden {
     private fun originOf(uri: String): String? {
         val u = Uri.parse(if (uri.contains("://")) uri else "https://$uri")
         val h = u.host ?: return null
-        return (u.scheme ?: "https") + "://" + h + (if (u.port > 0) ":${u.port}" else "")
+        return (u.scheme ?: "https") + "://" + h + Vault.portOf(u)
     }
 
     private fun token(srv: String): String {

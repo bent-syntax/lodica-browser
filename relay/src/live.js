@@ -7,7 +7,7 @@
 //                             { action: "join", sid, dev, name } | { action: "state", sid, dev, away, url?, title? } | { action: "stop", sid, dev }
 //   PUT  /api/live/frame?sid=&dev=&plat=phone|desktop   body: one JPEG (the sender's own page; plat says what device it came from)
 //   GET  /api/live/frame?sid=&of=    -> JPEG of that participant's page (X-Frame-Seq), 204 when there is none yet, 404 when the session is gone
-//   GET  /api/live/list              -> { sessions: [{ sid, owner: { name, dev }, url, title, away, viewers }] }
+//   GET  /api/live/list?dev=         (dev: the asker, whose own share is left out) -> { sessions: [{ sid, owner: { name, dev }, url, title, away, viewers }] }
 //   GET  /api/live/info?sid=         -> { active, owner, url, title, away, viewers: [{ name, dev }] }
 const crypto = require('crypto');
 const FRAME_MAX = 512 * 1024;
@@ -103,7 +103,8 @@ function getFrame(req, res, h) {
 
 function list(req, res, h) {
   prune();
-  h.sendJson(req, res, 200, { sessions: [...sessions.values()].map(view) });
+  const me = id(new URL(req.url, 'http://x').searchParams.get('dev'));
+  h.sendJson(req, res, 200, { sessions: [...sessions.values()].filter((s) => s.owner.dev !== me).map(view) });
 }
 
 function info(req, res, h) {

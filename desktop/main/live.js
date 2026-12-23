@@ -116,7 +116,7 @@ async function tick() {
 async function discover() {
   if (!deps || !relay.available || st) return;
   try {
-    const [status, body] = await relay.request("GET", "/api/live/list", 8000);
+    const [status, body] = await relay.request("GET", "/api/live/list?dev=" + devices.id(), 8000);
     if (status !== 200) return;
     for (const s of JSON.parse(body).sessions || []) {
       if (s.owner.dev === devices.id() || s.away || seen.has(s.sid)) continue;

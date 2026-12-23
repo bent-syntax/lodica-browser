@@ -180,7 +180,7 @@ object Live {
                 delay(6000)
                 if (!foreground || !Relay.available || active || invite != null) continue
                 runCatching {
-                    val (c, b) = Relay.request("GET", "/api/live/list")
+                    val (c, b) = Relay.request("GET", "/api/live/list?dev=" + dev())
                     if (c != 200) return@runCatching
                     val arr = JSONObject(b).optJSONArray("sessions") ?: return@runCatching
                     for (i in 0 until arr.length()) {

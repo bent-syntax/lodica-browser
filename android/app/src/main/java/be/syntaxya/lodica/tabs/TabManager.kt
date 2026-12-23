@@ -547,6 +547,9 @@ object TabManager {
             }
             // Sign-in and payment pages open their app after a redirect or two, so a recent tap counts; a page left alone opens nothing.
             if (tab === current && System.currentTimeMillis() - tab.gestureAt < 10_000) launchExternal(session, request.uri)
+            else if (tab === current && scheme == "intent") // no app, but its web page may still open
+                runCatching { Intent.parseUri(request.uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()
+                    ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { session.loadUri(it) }
             return GeckoResult.deny()
         }
 
