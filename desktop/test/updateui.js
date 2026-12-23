@@ -5,6 +5,7 @@ const fs = require("fs"), os = require("os"), path = require("path");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ROOT = path.join(__dirname, "..");
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "lodica-u-"));
+fs.writeFileSync(path.join(data, "prefs.json"), '{"tourDone":true}'); // the first-run tour closes every open panel, Settings too
 const PORT = 9335;
 const bin = process.env.ELECTRON_BIN || path.join(ROOT, "node_modules", "electron", "dist", "electron");
 const app = spawn(bin, [ROOT, "--no-sandbox", "--remote-debugging-port=" + PORT, "--user-data-dir=" + data], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "", XDG_CONFIG_HOME: data }, stdio: "ignore" });

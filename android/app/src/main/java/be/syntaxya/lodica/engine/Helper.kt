@@ -401,7 +401,7 @@ object Helper {
                     val m = message as? JSONObject ?: return
                     when (m.optString("type")) {
                         "config?" -> push(port)
-                        "popup" -> popupAsks.remove(m.optInt("id"))?.let { if (m.optBoolean("ad")) it() }
+                        "popup" -> { val ad = m.optBoolean("ad"); Log.i(TAG, "popup ad=$ad"); popupAsks.remove(m.optInt("id"))?.let { if (ad) it() } }
                         "saved" -> Meter.saved(m.optString("host"), m.optInt("count"))
                         // Search page suggestions and top sites, from local history.
                         "suggest", "top" -> {
