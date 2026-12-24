@@ -72,7 +72,9 @@ jobs:
         working-directory: android
         env:
           LODICA_KEYSTORE_PASS: ${{ secrets.LODICA_KEYSTORE_PASS }}
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          unzip -l app/build/outputs/apk/release/*.apk | grep -q 'ubo/_locales/en/messages.json' # without it uBlock does not install
       - name: Name the APK
         run: |
           mkdir -p out

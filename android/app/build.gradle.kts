@@ -66,6 +66,8 @@ android {
     androidResources {
         // uBlock Origin ships many small list files; keep them uncompressed for fast startup reads.
         noCompress += listOf("txt", "json")
+        // The default pattern minus "<dir>_*": it dropped uBlock's _locales, and without that folder the engine refuses to install uBlock.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
 }
 

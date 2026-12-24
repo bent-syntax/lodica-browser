@@ -4,9 +4,9 @@
 - Pop-up ads are blocked, with an Open button if you did want the page.
 - Ads stay blocked when the server cannot do it: with the VPN on, or before its list has arrived.
 - The window opens sooner, and the tab bar no longer redraws all the time while a page loads.
-- Emailed sign-in codes are filled only after you say yes, and a login saved on a secure page is not filled on an insecure one.
+- Emailed sign-in codes only go to the site they are for, codes from your own mailbox are filled only after you say yes, and a login saved on a secure page is not filled on an insecure one.
 - Pages load faster: less work per request and while a page changes.
-- Private tabs leave less behind and are kept away from the AI assistant.
+- Private tabs leave less behind, and the AI assistant no longer sees your other private tabs.
 - Saved logins with the same address but another port are kept apart.
 - Live sharing says that the other side sees your page too.
 - New browser engine and ad blocker versions.

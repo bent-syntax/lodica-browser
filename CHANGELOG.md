@@ -8,22 +8,23 @@ See `android/PATCH_NOTES.md` and `desktop/PATCH_NOTES.md` for older releases.
 - Desktop: Pop-up ads are blocked, with an Open button if you did want the page.
 - Desktop: Ads stay blocked when the server cannot do it: with the VPN on, or before its list has arrived.
 - Desktop: The window opens sooner, and the tab bar no longer redraws all the time while a page loads.
-- Desktop: Emailed sign-in codes are filled only after you say yes, and a login saved on a secure page is not filled on an insecure one.
+- Desktop: Emailed sign-in codes only go to the site they are for, codes from your own mailbox are filled only after you say yes, and a login saved on a secure page is not filled on an insecure one.
 - Desktop: Pages load faster: less work per request and while a page changes.
-- Desktop: Private tabs leave less behind and are kept away from the AI assistant.
+- Desktop: Private tabs leave less behind, and the AI assistant no longer sees your other private tabs.
 - Desktop: Saved logins with the same address but another port are kept apart.
 - Desktop: Live sharing says that the other side sees your page too.
 - Desktop: New browser engine and ad blocker versions.
 - Relay: A broken answer from a website or a large email can no longer stop the server.
 - Relay: Sign-in limits count the real address, and chat, live and screen sharing have fixed size limits.
 - Android: The arrow next to the search bar closes the bar and returns to the page you were on, instead of going back a page.
-- Android: Stronger ad blocking: cookie notice lists stay on, Dutch and French lists are added, and pop-up ads are closed.
-- Android: Switching Protection off for a site now also stops the ad blocker there.
-- Android: Sign-in pages no longer load twice, and phones with more memory keep more tabs open. A tab that plays sound is not closed in the background.
+- Android: The ad blocker now also installs when its version changes; a part of it was missing from the app.
+- Android: Stronger ad blocking: cookie notice lists stay on, pop-up ads are closed, and Dutch and French lists are added (existing installs get them within two weeks).
+- Android: Switching Protection off for a site now also stops the ad blocker there, except in private tabs.
+- Android: Sign-in pages reload less often, and phones with more memory keep more tabs open. A tab that plays sound is not closed in the background.
 - Android: Emailed sign-in codes are filled only on the site that sent them.
 - Android: A page can open another app only shortly after you tap or open something.
 - Android: Pages load faster: less work per request and while a page changes.
-- Android: Private tabs leave less behind and are kept away from the AI assistant.
+- Android: Private tabs leave less behind, and the AI assistant no longer sees your other private tabs.
 - Android: Saved logins with the same address but another port are kept apart.
 - Android: Live sharing says that the other side sees your page too.
 - Android: New browser engine and ad blocker versions.

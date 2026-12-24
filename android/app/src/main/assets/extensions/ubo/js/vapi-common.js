@@ -170,7 +170,7 @@ vAPI.webextFlavor = {
     // Whether this is a dev build.
     const manifest = browser.runtime.getManifest();
     const version = manifest.version_name || manifest.version;
-    if ( /^\d+\.\d+\.\d+\D/.test(version) ) {
+    if ( /^\d+\.\d+\.\d+(b|rc)/.test(version) ) { // Lodica: 1.78.2.1 is our own patch number
         soup.add('devbuild');
     }
 

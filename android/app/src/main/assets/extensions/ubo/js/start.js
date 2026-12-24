@@ -453,7 +453,7 @@ function createDefaultProps() {
         if ( m.what === 'trust' ) { µb.toggleTrustedStatus(m.url, '', m.on !== true); }
         if ( m.what !== 'popup' ) { return; }
         // As in tab.js: a link the user tapped is never a pop-up ad.
-        if ( µb.isTrustedSite(m.opener) || µb.isTrustedSite(m.url) || m.url === µb.maybeGoodPopup.url ) { return Promise.resolve(false); }
+        if ( µb.isTrustedSite(m.opener) || µb.isTrustedSite(m.url) || m.url.replace(/^https?/, '') === µb.maybeGoodPopup.url.replace(/^https?/, '') ) { return Promise.resolve(false); }
         const fctxt = µb.filteringContext.duplicate();
         fctxt.setTabURL(m.opener).setDocOriginFromURL(m.opener).setURL(m.url).setType('popup');
         return Promise.resolve(µb.staticNetFilteringEngine.matchRequest(fctxt, 0b0001) === 1);

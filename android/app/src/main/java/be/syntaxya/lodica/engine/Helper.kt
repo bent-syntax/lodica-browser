@@ -245,7 +245,7 @@ object Helper {
             for (f in own(cur)) f.port.postMessage(msg)
             return
         }
-        val tab = owners[alias.address]?.get()?.takeIf { frames[it] != null }
+        val tab = owners[alias.address]?.get()?.takeIf { frames[it] != null && same(it) }
             ?: TabManager.current?.takeIf { frames[it] != null && same(it) }
             ?: TabManager.tabs.firstOrNull { frames[it] != null && same(it) }
             ?: return
@@ -319,7 +319,7 @@ object Helper {
         val auto = at.scheme == "https" && autoLoginHost.containsMatchIn(host)
         fun same(origin: String): Boolean {
             val o = Uri.parse(origin)
-            return o.host.orEmpty().removePrefix("www.") == host && o.port == at.port && (o.scheme == at.scheme || at.scheme == "https")
+            return o.host.orEmpty().removePrefix("www.") == host && Vault.portOf(o) == Vault.portOf(at) && (o.scheme == at.scheme || at.scheme == "https")
         }
         Vault.all().then<Unit>({ list ->
             // Other sites: fill only, and only when exactly one login is saved for the site.
@@ -358,7 +358,8 @@ object Helper {
         // Same login already stored: nothing to offer.
         Vault.all().then<Unit>({ list ->
             val host = Uri.parse(origin).host.orEmpty()
-            val known = list?.any { it.password == pass && (it.username == user || user.isBlank() || it.username.isBlank()) && Relay.baseDomain(Uri.parse(it.origin).host.orEmpty()) == Relay.baseDomain(host) } == true
+            val known = list?.any { it.password == pass && (it.username == user || user.isBlank() || it.username.isBlank()) && Relay.baseDomain(Uri.parse(it.origin).host.orEmpty()) == Relay.baseDomain(host) &&
+                Vault.portOf(Uri.parse(it.origin)) == Vault.portOf(Uri.parse(origin)) } == true
             if (!known) Prompts.offerSave(s, origin, user, pass)
             GeckoResult.fromValue(Unit)
         }, { Prompts.offerSave(s, origin, user, pass); GeckoResult.fromValue(Unit) })

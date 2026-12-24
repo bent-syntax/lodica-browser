@@ -1,13 +1,14 @@
 ## 1.22.28
 
 - The arrow next to the search bar closes the bar and returns to the page you were on, instead of going back a page.
-- Stronger ad blocking: cookie notice lists stay on, Dutch and French lists are added, and pop-up ads are closed.
-- Switching Protection off for a site now also stops the ad blocker there.
-- Sign-in pages no longer load twice, and phones with more memory keep more tabs open. A tab that plays sound is not closed in the background.
+- The ad blocker now also installs when its version changes; a part of it was missing from the app.
+- Stronger ad blocking: cookie notice lists stay on, pop-up ads are closed, and Dutch and French lists are added (existing installs get them within two weeks).
+- Switching Protection off for a site now also stops the ad blocker there, except in private tabs.
+- Sign-in pages reload less often, and phones with more memory keep more tabs open. A tab that plays sound is not closed in the background.
 - Emailed sign-in codes are filled only on the site that sent them.
 - A page can open another app only shortly after you tap or open something.
 - Pages load faster: less work per request and while a page changes.
-- Private tabs leave less behind and are kept away from the AI assistant.
+- Private tabs leave less behind, and the AI assistant no longer sees your other private tabs.
 - Saved logins with the same address but another port are kept apart.
 - Live sharing says that the other side sees your page too.
 - New browser engine and ad blocker versions.

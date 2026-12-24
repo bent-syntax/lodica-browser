@@ -128,11 +128,12 @@ function code(alias, value) {
     return;
   }
   let tab = owners.get(alias.address);
-  if (!tab || !live(tab).length) tab = null;
+  const at = h => sameSite(Relay.baseDomain(h), site); // the tab may have moved to another site since
+  if (!tab || !live(tab).length || !at(tab.host)) tab = null;
   if (!tab && same(tabs.current())) tab = tabs.current();
   if (!tab) tab = tabs.all().find(t => same(t) && live(t).length) || null;
   if (!tab) return;
-  for (const f of live(tab)) send(f, { type: "code", value });
+  for (const f of live(tab)) if (at(hostOf(f.frame.url))) send(f, { type: "code", value });
 }
 
 let readerWait = null;

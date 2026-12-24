@@ -329,7 +329,8 @@ object Vaultwarden {
                 val sent = synchronized(dirty) { dirty.toSet() }
                 Vault.dedupe() // runs before the read below: the vault works through its jobs in order
                 Vault.all().accept({ local ->
-                    val mine = local.orEmpty()
+                    // Older versions stored https://x.com:443 as written; the server list has it without the port.
+                    val mine = local.orEmpty().map { it.copy(origin = originOf(it.origin) ?: it.origin) }
                     val sites = remote.filter { it.origin.isNotEmpty() && it.password.isNotEmpty() }
                     val byKey = sites.associateBy { it.origin + "|" + it.username }
                     var pulled = 0; var pushed = 0
@@ -396,7 +397,7 @@ object Vaultwarden {
             runCatching {
                 val srv = server; val tok = token(srv)
                 val uk = Keys.of(Base64.decode(Secret.get("vwkey") ?: return@runCatching, Base64.DEFAULT))
-                fetch(srv, tok, uk).filter { it.origin == origin && it.username == username }.forEach {
+                fetch(srv, tok, uk).filter { it.origin == (originOf(origin) ?: origin) && it.username == username }.forEach {
                     http("PUT", "$srv/api/ciphers/${it.id}/delete", "{}", bearer = tok)
                 }
             }

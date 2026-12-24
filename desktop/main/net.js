@@ -83,6 +83,7 @@ async function loadHosts() {
   let fresh = false;
   try { const st = fs.statSync(file); if (hostsLevel !== lv) use(await fs.promises.readFile(file, "utf8")); fresh = Date.now() - st.mtimeMs < DAY; } catch { /* first run */ }
   if (fresh && hostSet) return;
+  if (!hostSet && !blocker && !loading) loadBlocker(); // nothing cached: block with the browser's own lists while the server answers
   try {
     const [status, buf] = await relay.requestRaw("GET", "/api/adblock/hosts?level=" + lv, 60000);
     if (status === 200 && buf && buf.length) { await fs.promises.writeFile(file, buf); use(buf.toString("utf8")); }

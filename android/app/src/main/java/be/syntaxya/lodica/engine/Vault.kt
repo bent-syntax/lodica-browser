@@ -131,10 +131,10 @@ object Vault : Autocomplete.StorageDelegate {
 
     private fun hostOf(origin: String): String = Uri.parse(origin).host ?: origin
 
-    /** Two logins are the same account when site (with its port, ignoring www and the scheme) and username match. */
     /** ":8080", or nothing for the scheme's own port: https://x.com and https://x.com:443 are one address. */
     fun portOf(u: Uri): String = if (u.port <= 0 || u.port == (if (u.scheme == "http") 80 else 443)) "" else ":${u.port}"
 
+    /** Two logins are the same account when site (with its port, ignoring www and the scheme) and username match. */
     private fun accountKey(origin: String, username: String) =
         hostOf(origin).lowercase().removePrefix("www.") + portOf(Uri.parse(origin)) + "\n" + username.lowercase()
 
@@ -218,7 +218,7 @@ object Vault : Autocomplete.StorageDelegate {
         query(d, null, null).any {
             val h = hostOf(it.origin)
             // A page that hides the username (two-step, email-only) still counts as saved when the password matches.
-            (h == host || h.endsWith(".$host") || host.endsWith(".$h")) && it.password == password &&
+            (h == host || h.endsWith(".$host") || host.endsWith(".$h")) && portOf(Uri.parse(it.origin)) == portOf(Uri.parse(origin)) && it.password == password &&
                 (it.username == username || username.isBlank() || it.username.isBlank())
         }
     }

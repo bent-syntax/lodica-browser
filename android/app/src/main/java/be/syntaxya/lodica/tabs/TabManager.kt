@@ -425,6 +425,16 @@ object TabManager {
         s.promptDelegate = Prompts
         s.permissionDelegate = Prompts
         Helper.attach(tab, s)
+        // "Close this window" on uBlock's blocked-page screen. Only tabs that a page opened may be closed that way.
+        Engine.ublock?.let { u ->
+            s.webExtensionController.setTabDelegate(u, object : org.mozilla.geckoview.WebExtension.SessionTabDelegate {
+                override fun onCloseTab(source: org.mozilla.geckoview.WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
+                    if (!tab.spawned) return GeckoResult.deny()
+                    main.post { close(tab, remember = false) }
+                    return GeckoResult.allow()
+                }
+            })
+        }
     }
 
     private fun recover(tab: Tab, crashed: Boolean) {
@@ -557,6 +567,8 @@ object TabManager {
             child.awaiting = true
             child.gestureAt = tab.gestureAt
             child.opener = tab
+            child.openerUrl = tab.url
+            child.openerShown = tab.private && !tab.locked
             val s = newSession(child)
             child.session = s
             val at = tabs.indexOf(tab).let { if (it < 0) tabs.size else it + 1 }
@@ -571,8 +583,10 @@ object TabManager {
     /** GeckoView never tells uBlock which page opened a tab, so its pop-up rules are asked for here. */
     private fun closeIfAd(tab: Tab, url: String) {
         if (Engine.ublock == null) return
-        Helper.askPopup(url, tab.opener?.url ?: return) {
+        Helper.askPopup(url, tab.openerUrl) {
             if (tab !in tabs) return@askPopup
+            // The ad took the user away from a private page, so that page does not ask to be unlocked again. A locked app stays locked.
+            if (tab === current && tab.openerShown && !tab.locked) tab.opener?.locked = false
             close(tab, remember = false)
             android.widget.Toast.makeText(app, "Pop-up ad closed", android.widget.Toast.LENGTH_SHORT).show()
         }
